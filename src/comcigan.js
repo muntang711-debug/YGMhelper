@@ -39,10 +39,41 @@ export function comciganTransport(html) {
  const version=html.match(/function\s+QAjaxTimetable\b[\s\S]*?['"]_(enc[25])['"]/)?.[1]||'enc2';
  const encryptedSchoolSearch=/function\s+school_ra\([^)]*\)\s*\{[\s\S]*?url\s*:\s*['"][^'"]+['"]\s*\+\s*\w+\s*\+\s*['"]_enc2['"]/.test(html);
  const requestToken=html.match(/window\.__HourRequestToken\s*=\s*['"]([A-Za-z0-9_-]{32,256})['"]/)?.[1]||null;
+ // 2026-12 layout: POST bodies, a numeric version tag and randomized function names.
+ const searchCall=html.match(/var\s+[\w$]+\s*=\s*['"](\d+)l['"]\s*\+\s*encodeURIComponent\([\w$]+\)\s*;\s*return\s+\$\.ajax\(\{([\s\S]{0,600}?)\}\s*\)/);
+ const searchUrl=searchCall?.[2].match(/url\s*:\s*['"]\.\/(\d+)['"]/)?.[1];
+ const searchBody=searchCall?.[2].match(/data\s*:\s*(encodeURIComponent\(\s*)?btoa\(\s*[\w$]+\s*\+\s*['"]_(\w{1,16})['"]\s*\)/);
+ const payloadTag=html.match(/data\s*:\s*btoa\(\s*[\w$]+\s*\+\s*['"]_['"]\s*\+\s*[\w$]+\s*\+\s*['"]_(\w{1,16})['"]\s*\)/)?.[1];
+ const methodRef=searchCall?.[2].match(/method\s*:\s*(?:['"](GET|POST)['"]|([\w$]+))/);
+ const method=methodRef?.[1]||(methodRef?.[2]&&html.match(new RegExp('(?:^|[\\s,;])'+methodRef[2].replace(/\$/g,'\\$')+"\\s*=\\s*['\"](GET|POST)['\"]"))?.[1])||'GET';
+ const divisor=html.match(/var\s+([\w$]+)\s*=\s*(\d+)\s*;\s*var\s+[\w$]+\s*=\s*Math\.floor\([^;]*?\[0\]\s*\/\s*\1\s*\)\s*\+\s*(\d+)/);
+ if(searchUrl&&searchBody&&payloadTag){
+  return {schoolDivisor:divisor?Number(divisor[2]):selector?Number(selector[1]):null,schoolOffset:divisor?Number(divisor[3]):selector?Number(selector[2]):3,encryptionKey:key||null,schoolSearchSuffix:'_'+searchBody[2],packedSchoolSearch:!!searchBody[1],endpoint:searchUrl,searchPrefix:searchCall[1],payloadSuffix:'_'+payloadTag,requestMethod:method,requestToken,textKey:readTextKey(html)};
+ }
+ return {schoolDivisor:selector?Number(selector[1]):null,schoolOffset:selector?Number(selector[2]):3,encryptionKey:key||null,schoolSearchSuffix:packed?'_'+version:encryptedSchoolSearch?'_enc2':'',packedSchoolSearch:!!packed,endpoint:packed?.[1],searchPrefix:packed?.[2],payloadSuffix:key?'_'+version:'',requestMethod:'GET',requestToken,textKey:readTextKey(html)};
+}
+// Field names are either 자료NNN (older pages) or randomized identifiers. Find them by how the
+// page uses them instead of by name, and return full response keys.
+export function comciganFieldKeys(html){
+ const id='([\\w$가-힣]+)', cell='\\[학년\\]\\[반\\]\\[요일\\]\\[교시\\]';
+ const old=pattern=>{const n=html.match(pattern)?.[1];return n?'자료'+n:undefined;};
+ const cells=new Map(Array.from(html.matchAll(new RegExp('([\\w$]+)\\s*=\\s*[\\w$]+\\(\\s*자료\\.'+id+cell+'\\s*\\)','g')),m=>[m[1],m[2]]));
+ const split=html.match(/baSplit\(\s*([\w$]+)\s*,\s*([\w$]+)\s*,/);
+ return {
+  code0:html.match(/sc_data\('([0-9]+)_/)?.[1]||html.match(/[\w$]+\(\s*['"](\d+)_['"]\s*,\s*(?:storage\.sc|sc)\s*,/)?.[1],
+  teacherKey:old(/Q성명\(자료\.자료(\d+)/)||html.match(new RegExp('성명\\s*=\\s*[\\w$]+\\(\\s*자료\\.'+id+'\\[th\\]'))?.[1],
+  subjectKey:old(/자료\.자료(\d+)\[sb\]/)||html.match(new RegExp('과목명\\s*=\\s*[\\w$]+\\(\\s*자료\\.'+id+'\\[sb\\]'))?.[1],
+  updateKey:old(/=H시간표\.자료(\d+)/)||html.match(new RegExp('수정일:\\s*[\'"]\\s*\\+\\s*[\\w$]+\\(\\s*[\\w$가-힣]+\\.'+id+'\\s*\\)'))?.[1],
+  changedKey:old(/일일자료=Q자료\(자료\.자료(\d+)/)||(split&&cells.get(split[1])),
+  originalKey:old(/원자료=Q자료\(자료\.자료(\d+)/)||(split&&cells.get(split[2])),
+  locationKey:old(/var m3=자료\.자료(\d+)\[학년\]\[반\]\[요일\]\[교시\]/)||html.match(new RegExp('var m3\\s*=\\s*자료\\.'+id+cell))?.[1]
+ };
+}
+function readTextKey(html){
  const textMatch=html.match(/function\s+[\w$]+\([^)]*\)\s*\{[^{}]{0,200}?String\.fromCharCode\(([\d,\s]+)\)[\s\S]{0,800}?TextDecoder\(['"]euc-kr['"]/);
  const textKey=textMatch?textMatch[1].split(',').map(x=>Number(x.trim())):null;
  if(textKey&&(textKey.length>64||textKey.some(x=>!Number.isInteger(x)||x<0||x>255)))throw new HttpError('COMCIGAN_ERROR','컴시간 문자열 형식을 확인하지 못했습니다.');
- return {schoolDivisor:selector?Number(selector[1]):null,schoolOffset:selector?Number(selector[2]):3,encryptionKey:key||null,schoolSearchSuffix:packed?'_'+version:encryptedSchoolSearch?'_enc2':'',packedSchoolSearch:!!packed,endpoint:packed?.[1],searchPrefix:packed?.[2],payloadSuffix:key?'_'+version:'',requestToken,textKey};
+ return textKey;
 }
 export function decodeComciganText(value,key){
  if(!key||typeof value!=='string'||value==='')return value;
@@ -50,10 +81,11 @@ export function decodeComciganText(value,key){
 }
 export async function decodeComciganPayload(text, keyHex) {
  text=text.replace(/\0+$/g,'');
- if(!/^enc\d+:/.test(text))return text;
+ // Older pages tag payloads enc1/enc2/enc5; newer pages use a numeric version tag with base64 parts.
+ if(!/^(?:enc\d+|\d{1,16}):/.test(text))return text;
  const fail=()=>new HttpError('COMCIGAN_ERROR','컴시간 암호화 자료를 확인하지 못했습니다.');
  try {
-  const parts=text.split(':');if(!['enc1','enc2','enc5'].includes(parts[0])||parts.length!==4||!/^[a-f0-9]{64}$/i.test(keyHex||''))throw fail();
+  const parts=text.split(':');if(!/^(?:enc[125]|\d{1,16})$/.test(parts[0])||parts.length!==4||!/^[a-f0-9]{64}$/i.test(keyHex||''))throw fail();
   const bytes=value=>{
    if(parts[0]==='enc1'){if(value.length%2||!/^[a-f0-9]+$/i.test(value))throw fail();return Uint8Array.from(value.match(/../g),h=>parseInt(h,16));}
    const decoded=atob(value);if(btoa(decoded)!==value)throw fail();return Uint8Array.from(decoded,c=>c.charCodeAt(0));

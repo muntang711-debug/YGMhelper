@@ -275,3 +275,27 @@ test('temporary names stay server-side and only match the correct school, term a
  assert.equal(readTeacherNames('invalid','20261104',40807),null);
  assert.equal(teacherDisplayName('교사*',1,{1:{masked:'교사*',full:'엉뚱함'}}),'교사*');
 });
+test('Comcigan POST layout recovers from a stale GET endpoint and reads randomized fields',async t=>{
+  quiet(t);const {POST_LAYOUT_PAGE,POST_LAYOUT_TOKEN}=await import('./comcigan-post.fixture.mjs');
+  const old=comciData(),data={학급수:old.학급수,가상학급수:old.가상학급수,PRO727:old.자료101,MYH433:old.자료102,XMM890:'2026-12-02 14:06:14',KLQ315:old.자료104,WCN531:old.자료105};
+  const posts=[];
+  t.mock.method(globalThis,'fetch',async (url,options={})=>{
+    const u=new URL(String(url));
+    if(u.pathname==='/hub/SchoolSchedule')return Response.json({RESULT:{CODE:'INFO-200'}});
+    if(u.pathname==='/st')return new Response(iconv.encode(POST_LAYOUT_PAGE,'euc-kr'));
+    if(options.method!=='POST')return new Response('Not Found',{status:404});
+    assert.equal(u.pathname,'/542529');assert.equal(u.search,'');assert.equal(options.headers['X-Hour-Token'],POST_LAYOUT_TOKEN);
+    assert.equal(options.headers['Content-Type'],'text/plain;charset=UTF-8');
+    const body=String(options.body);posts.push(body);
+    if(atob(decodeURIComponent(body)).startsWith('52857l')){
+      assert.equal(atob(decodeURIComponent(body)),'52857l'+encodeURIComponent('용곡중학교')+'_7105');
+      return new Response(JSON.stringify({학교검색:[[11144,'서울','용곡중학교',0,40807]]}));
+    }
+    assert.match(atob(body),/^75018_40807_0_[12]_7105$/);
+    return new Response(JSON.stringify(data));
+  });
+  const r=await worker.fetch(request('/api/timetable?date='+monday+'&grade=1&class=1'),environment(t));
+  assert.equal(r.status,200);const result=await r.json();
+  assert.deepEqual(result.items.map(i=>i.subject),['국어','수학']);assert.equal(result.updatedAt,'2026-12-02 14:06:14');
+  assert.ok(posts.some(body=>/^75018_/.test(atob(decodeURIComponent(body)))));
+});

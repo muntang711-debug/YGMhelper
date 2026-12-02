@@ -3,7 +3,7 @@ import {adminHandler} from "./admin.js";
 import {readTeacherNames, teacherDisplayName} from "./teacher-names.js";
 import { validDate, dateParam, kstToday } from "../public/js/common.js";
 import { HttpError, readBounded, SECURITY_HEADERS } from "./http.js";
-import { decodeComciganPage, comciganTransport, decodeComciganPayload, decodeComciganText } from "./comcigan.js";
+import { decodeComciganPage, comciganTransport, comciganFieldKeys, decodeComciganPayload, decodeComciganText } from "./comcigan.js";
 
 const SCHOOL = {
   officeCode: "B10",
@@ -174,12 +174,14 @@ let comciganSchoolCache = null;
 let comciganSchoolCacheExpiresAt = 0;
 const comciganWeekCache = new Map();
 
-async function fetchComciganText(url, { eucKr = false, cacheTtl = COMCIGAN_CACHE_TTL, requestToken = null } = {}) {
+async function fetchComciganText(url, { eucKr = false, cacheTtl = COMCIGAN_CACHE_TTL, requestToken = null, body = null } = {}) {
   let response;
 
   const fetchOptions = {
-    method: "GET",
+    method: body === null ? "GET" : "POST",
+    ...(body === null ? {} : { body }),
     headers: {
+      ...(body === null ? {} : { "Content-Type": "text/plain;charset=UTF-8" }),
       "Accept": "*/*",
       "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
       "Cache-Control": "no-cache",
@@ -231,29 +233,19 @@ async function getComciganCodes(refresh = false) {
 
   const transport = comciganTransport(html);
   const routeMatch = html.match(/\.\/(\d+)\?(\d+)l/) || (transport.endpoint ? [null,transport.endpoint,transport.searchPrefix] : null);
-  const code0 = html.match(/sc_data\('([0-9]+)_/)?.[1];
-  const teacherCode = html.match(/Q성명\(자료\.자료(\d+)/)?.[1];
-  const subjectCode = html.match(/자료\.자료(\d+)\[sb\]/)?.[1];
-  const updateCode = html.match(/=H시간표\.자료(\d+)/)?.[1] || html.match(/수정일:\s*['"]\s*\+\s*[\w$]+\(\s*H시간표\.자료(\d+)\s*\)/)?.[1];
-  const changedCode = html.match(/일일자료=Q자료\(자료\.자료(\d+)/)?.[1];
-  const originalCode = html.match(/원자료=Q자료\(자료\.자료(\d+)/)?.[1];
+  const fields = comciganFieldKeys(html);
 
-  if (!routeMatch || !code0 || !teacherCode || !subjectCode || !updateCode || !changedCode || !originalCode) {
+  if (!routeMatch || !fields.code0 || !fields.teacherKey || !fields.subjectKey || !fields.updateKey || !fields.changedKey || !fields.originalKey) {
     throw new HttpError("COMCIGAN_ERROR", "컴시간 데이터 형식을 확인하지 못했습니다.");
   }
 
   if (refresh) comciganSchoolCache = null;
   comciganCodeCache = {
     ...transport,
-    locationCode: html.match(/var m3=자료\.자료(\d+)\[학년\]\[반\]\[요일\]\[교시\]/)?.[1] || '245',
+    ...fields,
+    locationKey: fields.locationKey || '자료245',
     endpoint: routeMatch[1],
-    searchPrefix: routeMatch[2],
-    code0,
-    teacherCode,
-    subjectCode,
-    updateCode,
-    changedCode,
-    originalCode
+    searchPrefix: routeMatch[2]
   };
   comciganCodeCacheExpiresAt = Date.now() + 5 * 60 * 1000;
 
@@ -267,9 +259,10 @@ async function resolveComciganSchool(codes) {
 
   const encodedName = SCHOOL.encodedName;
   const search = codes.packedSchoolSearch ? encodeURIComponent(btoa(`${codes.searchPrefix}l${encodeURIComponent(SCHOOL.name)}${codes.schoolSearchSuffix}`)) : `${codes.searchPrefix}l${encodedName}${codes.schoolSearchSuffix}`;
+  const post = codes.requestMethod === "POST";
   const responseText = await fetchComciganText(
-    `${COMCIGAN_URL}/${codes.endpoint}?${search}`,
-    { cacheTtl: codes.requestToken ? 0 : 3600, requestToken: codes.requestToken }
+    `${COMCIGAN_URL}/${codes.endpoint}${post ? "" : "?" + search}`,
+    { cacheTtl: post || codes.requestToken ? 0 : 3600, requestToken: codes.requestToken, body: post ? search : null }
   );
 
   const cleaned = (await decodeComciganPayload(responseText, codes.encryptionKey)).replace(/\0/g, "").trim();
@@ -452,9 +445,10 @@ async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, s
 
   const payload = `${codes.code0}_${school.code}_0_${weekNum + 1}${codes.payloadSuffix}`;
   const encoded = btoa(payload);
+  const post = codes.requestMethod === "POST";
   const upstream = await fetchComciganText(
-    `${COMCIGAN_URL}/${codes.endpoint}?${encoded}`,
-    { cacheTtl: fresh || codes.requestToken || weekNum === 0 ? 0 : COMCIGAN_CACHE_TTL, requestToken: codes.requestToken }
+    `${COMCIGAN_URL}/${codes.endpoint}${post ? "" : "?" + encoded}`,
+    { cacheTtl: post || fresh || codes.requestToken || weekNum === 0 ? 0 : COMCIGAN_CACHE_TTL, requestToken: codes.requestToken, body: post ? encoded : null }
   );
 
   let response;
@@ -465,12 +459,12 @@ async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, s
   }
 
   const decodeNames=value=>Array.isArray(value)?value.map(text=>decodeComciganText(text,codes.textKey)):value;
-  const teachers = decodeNames(response[`자료${codes.teacherCode}`]);
-  const subjects = decodeNames(response[`자료${codes.subjectCode}`]);
-  response[`자료${codes.updateCode}`]=decodeComciganText(response[`자료${codes.updateCode}`],codes.textKey);
-  const dailyTimetable = response[`자료${codes.changedCode}`];
-  const originalTimetable = response[`자료${codes.originalCode}`];
-  const locationMatrix = response[`자료${codes.locationCode}`];
+  const teachers = decodeNames(response[codes.teacherKey]);
+  const subjects = decodeNames(response[codes.subjectKey]);
+  response[codes.updateKey]=decodeComciganText(response[codes.updateKey],codes.textKey);
+  const dailyTimetable = response[codes.changedKey];
+  const originalTimetable = response[codes.originalKey];
+  const locationMatrix = response[codes.locationKey];
 
   if (!Array.isArray(teachers) || !teachers.length || teachers.length > 1000 ||
       !Array.isArray(subjects) || !subjects.length || subjects.length > 1000 ||
@@ -688,7 +682,7 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
       available: false,
       invalidClass: true,
       message: "선택한 반의 시간표가 없습니다.",
-      updatedAt: data.response[`자료${data.codes.updateCode}`] || ""
+      updatedAt: data.response[data.codes.updateKey] || ""
     }, 200, {
       "Cache-Control": "no-store"
     });
@@ -740,7 +734,7 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
     items,
     source: "comcigan",
     available: items.length > 0,
-    updatedAt: data.response[`자료${data.codes.updateCode}`] || ""
+    updatedAt: data.response[data.codes.updateKey] || ""
   }, 200, {
     "Cache-Control": "no-store"
   });

@@ -309,6 +309,7 @@ test('NEIS retries a transient failure once, then serves the last good answer be
     if(mode==='flaky'&&calls===1)throw Object.assign(new Error('slow'),{name:'TimeoutError'});
     if(mode==='down')throw Object.assign(new Error('slow'),{name:'TimeoutError'});
     if(mode==='badkey')return Response.json({RESULT:{CODE:'ERROR-290'}});
+    if(mode==='slowbody')return new Response(new ReadableStream({start(c){c.error(Object.assign(new Error('aborted while reading'),{name:'TimeoutError'}));}}));
     return Response.json(neis);
   });
   const meal=async()=>worker.fetch(request('/api/meal?date='+today),env);
@@ -317,6 +318,8 @@ test('NEIS retries a transient failure once, then serves the last good answer be
   mode='flaky';calls=0;assert.equal((await meal()).status,200);assert.equal(calls,2);
   mode='down';calls=0;const fallback=await meal();assert.equal(fallback.status,200);assert.equal(calls,2);
   assert.deepEqual((await fallback.json()).items,['밥 (5)','우유 (2)']);
+  // A body cut off by the timeout is retried and falls back instead of becoming a 500.
+  mode='slowbody';calls=0;assert.equal((await meal()).status,200);assert.equal(calls,2);
   store.clear();calls=0;assert.equal((await meal()).status,504);assert.equal(calls,2);
   mode='badkey';calls=0;assert.equal((await meal()).status,502);assert.equal(calls,1);
 });

@@ -57,6 +57,13 @@ export function mountOtpCode(root, {length = 6, onComplete} = {}) {
   }
 
   input.addEventListener("input", () => { if (!locked) set(input.value); else input.value = value; });
+  // Codes copied from an email often carry tabs or spaces between digits; keep only the digits.
+  // (No maxlength on the input for the same reason: it would cut "4\t8\t2\t9\t1\t6" after "4\t8\t2".)
+  input.addEventListener("paste", event => {
+    const text = event.clipboardData?.getData("text") || "";
+    event.preventDefault();
+    if (!locked) set(text);
+  });
 
   function tick(now) {
     const dt = Math.min((now - last) / 1000, 1 / 30);

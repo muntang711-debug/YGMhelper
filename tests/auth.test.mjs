@@ -51,7 +51,7 @@ test('email proof is required to set a password, legacy pending credentials are 
  const salt='c'.repeat(64);
  c.db.prepare('UPDATE members SET password_hash=?,salt=?').run(await passwordHash(pendingPassword,salt),salt);
  const code=codeOf(c.mails[0]),browser=verifyCookie(r);assert.notEqual(c.db.prepare('SELECT token_hash FROM auth_tokens').get().token_hash,code);assert(!c.mails[0].text.includes(password));
- assert.equal(c.mails[0].subject,'YGMhelper 이메일 인증 코드');assert(!c.mails[0].subject.includes(code));assert(!c.mails[0].html.includes('>'+code+'<'));assert(!c.mails[0].text.includes('#token='));
+ assert.equal(c.mails[0].subject,'YGMhelper 이메일 인증 코드');assert(!c.mails[0].subject.includes(code));assert(!c.mails[0].html.match(/opacity:0;">([^<]*)</)[1].includes(code),'the inbox preview text hides the code');assert(!c.mails[0].text.includes('#token='));
  assert.equal((await authHandler(req('verify',{code}),c.env)).status,400);
  assert.equal((await authHandler(req('verify',{code,password}),c.env)).status,410,'a code only works from the browser that signed up');
  assert.equal(c.db.prepare('SELECT email_verified FROM members').get().email_verified,0);

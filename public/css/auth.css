@@ -315,3 +315,6 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .hold-check { stroke-dasharray: 16; stroke-dashoffset: 16; animation: hold-draw 300ms cubic-bezier(.23, 1, .32, 1) 100ms forwards; }
 @keyframes hold-draw { to { stroke-dashoffset: 0; } }
 @media (hover: hover) and (pointer: fine) { .auth-submit.hold-button:not([data-complete]):not(:disabled):hover { background: color-mix(in srgb, var(--danger) 14%, var(--danger-soft)); } }
+/* The hold button's own label already says the deletion is running, so skip the busy dots. */
+.auth-submit.hold-button[aria-busy="true"] { color: #ffffff; }
+.auth-submit.hold-button[aria-busy="true"]::before { display: none; }

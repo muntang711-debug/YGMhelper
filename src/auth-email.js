@@ -27,9 +27,10 @@ const COPY={
  }
 };
 
+// One text run, so copying it gives "482916" (separate cells would copy with tabs between digits).
+// The left padding offsets the trailing letter-spacing so the digits stay centred.
 function codeBlock(code) {
- const digits=[...code].map(d=>`<td align="center" width="40" height="52" style="width:40px;height:52px;background:${C.muted};border-radius:12px;color:${C.text};font-family:${FONT};font-size:26px;font-weight:600;line-height:52px;">${d}</td>`);
- return `<table role="presentation" cellpadding="0" cellspacing="4" style="margin:24px auto 8px;border-collapse:separate;"><tr>${digits.join('')}</tr></table>`;
+ return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto 8px;"><tr><td align="center" style="padding:14px 16px 14px 26px;background:${C.muted};border-radius:14px;color:${C.text};font-family:${FONT};font-size:32px;font-weight:600;line-height:1.2;letter-spacing:10px;font-variant-numeric:tabular-nums;">${code}</td></tr></table>`;
 }
 function button(label,link) {
  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 8px;"><tr><td bgcolor="${C.blue}" style="border-radius:14px;"><a href="${link}" style="display:inline-block;padding:16px 28px;border-radius:14px;background:${C.blue};color:#ffffff;font-family:${FONT};font-size:16px;font-weight:600;line-height:1.25;text-decoration:none;">${label}</a></td></tr></table>`;

@@ -20,7 +20,8 @@ function easeOut(t) {
   return 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u ** 2 * y2 + u ** 3;
 }
 
-const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v6m4-6v6"/></svg>';
+// Lucide "trash-2", the icon the original uses.
+const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="hold-check" d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
 
 export function mountHoldButton(button, {label, holdingLabel, completeLabel, resetAfter = 1800, onComplete} = {}) {

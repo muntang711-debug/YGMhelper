@@ -312,7 +312,7 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .hold-text { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; transition: opacity 200ms cubic-bezier(.23, 1, .32, 1), transform 200ms cubic-bezier(.23, 1, .32, 1), filter 200ms cubic-bezier(.23, 1, .32, 1); }
 .hold-text.is-entering { opacity: 0; transform: translateY(10px); filter: blur(2px); }
 .hold-text.is-leaving { opacity: 0; transform: translateY(-10px); filter: blur(2px); }
-.hold-text svg { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hold-text svg { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .hold-check { stroke-dasharray: 16; stroke-dashoffset: 16; animation: hold-draw 300ms cubic-bezier(.23, 1, .32, 1) 100ms forwards; }
 @keyframes hold-draw { to { stroke-dashoffset: 0; } }
 @media (hover: hover) and (pointer: fine) { .auth-submit.hold-button:not([data-complete]):not(:disabled):hover { background: color-mix(in srgb, var(--danger) 14%, var(--danger-soft)); } }

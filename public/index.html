@@ -6,6 +6,21 @@
   <meta name="theme-color" content="#f2f4f6">
   <meta name="description" content="용곡중학교 급식과 시간표를 보는 YGMhelper">
   <title>YGMhelper</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="YGMhelper">
+  <meta property="og:title" content="YGMhelper">
+  <meta property="og:description" content="용곡중학교 급식과 시간표를 한 화면에서 봐요">
+  <meta property="og:url" content="https://ygmhelper.xyz/">
+  <meta property="og:image" content="https://ygmhelper.xyz/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="YGMhelper, 용곡중학교 급식과 시간표">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/css/style.css?v=20261118-switch">
 </head>
 <body data-mobile-view="meal">
@@ -38,11 +53,16 @@
 
       <div class="global-toolbar">
 
+        <div class="date-nav">
+          <button id="date-today" class="date-today" type="button">오늘</button>
+          <button id="date-prev" class="date-step" type="button" aria-label="이전 날"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
         <div class="date-control">
           <button class="date-trigger" type="button" aria-haspopup="dialog" aria-controls="date-picker" aria-expanded="false">
             <span></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
+        </div>
+          <button id="date-next" class="date-step" type="button" aria-label="다음 날"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         </div>
       </div>
 

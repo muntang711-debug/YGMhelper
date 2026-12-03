@@ -317,6 +317,31 @@ body.modal-open { overflow: hidden; }
   .date-trigger:hover, .select-trigger:hover { box-shadow: inset 0 0 0 1px var(--grey-300); }
 }
 
+/* ---------- Day steppers and today ---------- */
+.date-nav { display: flex; align-items: center; gap: 8px; }
+.date-step, .date-today {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  cursor: pointer;
+  transition: box-shadow var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease), transform var(--dur-fast, 120ms) var(--ease);
+}
+.date-step { width: 40px; flex: 0 0 auto; }
+.date-step svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.date-today { padding: 0 14px; font: 600 15px/1.25 var(--font); color: var(--accent); white-space: nowrap; }
+.date-trigger span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.date-step:active:not(:disabled), .date-today:active:not(:disabled) { transform: scale(.96); }
+.date-step:disabled, .date-today:disabled { opacity: .35; cursor: default; }
+.date-today:disabled { color: var(--text-sub); }
+@media (hover: hover) and (pointer: fine) {
+  .date-step:not(:disabled):hover, .date-today:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--grey-300); }
+}
+
 /* ---------- Calendar popover ---------- */
 .date-picker {
   position: absolute;
@@ -772,8 +797,14 @@ body.modal-open { overflow: hidden; }
   .nav-item.is-active { color: var(--text); }
 
   .global-toolbar { justify-content: stretch; margin-bottom: 20px; }
-  .global-toolbar .date-control, .global-toolbar .date-trigger { width: 100%; }
+  /* The calendar anchors to the whole row so it does not run off the right edge. */
+  .global-toolbar .date-nav { position: relative; width: 100%; }
+  .global-toolbar .date-control { position: static; flex: 1 1 auto; min-width: 0; }
+  .global-toolbar .date-trigger { width: 100%; min-width: 0; }
   .date-trigger { min-height: 48px; padding: 0 14px 0 16px; border-radius: var(--radius-l); font-size: 17px; }
+  .date-step, .date-today { min-height: 48px; border-radius: var(--radius-l); }
+  .date-step { width: 48px; }
+  .date-today { order: 3; padding: 0 16px; font-size: 16px; }
   .date-picker { left: 0; right: auto; width: min(340px, calc(100vw - 32px)); transform-origin: top left; }
 
   .content-grid { display: block; }

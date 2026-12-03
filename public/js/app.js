@@ -78,7 +78,6 @@ import { mountTabPill } from "./tab-pill.js";
   function formatDateLabel(date) {
     return new Intl.DateTimeFormat("ko-KR", {
       timeZone: "UTC",
-      year: "numeric",
       month: "long",
       day: "numeric",
       weekday: "short"
@@ -181,6 +180,30 @@ import { mountTabPill } from "./tab-pill.js";
   function syncDateControl() {
     const label = els.dateControl.querySelector(".date-trigger span");
     if (label) label.textContent = formatDateLabel(state.date);
+    const today = document.getElementById("date-today");
+    if (today) today.disabled = isSameDate(state.date, kstToday());
+    const prev = document.getElementById("date-prev"), next = document.getElementById("date-next");
+    if (prev) prev.disabled = !stepSchoolDay(state.date, -1);
+    if (next) next.disabled = !stepSchoolDay(state.date, 1);
+  }
+
+  // The nearest weekday before or after `from` that is still inside the selectable range, or null.
+  function stepSchoolDay(from, delta) {
+    const day = startOfDay(from);
+    for (let i = 0; i < 7; i++) {
+      day.setUTCDate(day.getUTCDate() + delta);
+      if (!isDateSelectable(day)) return null;
+      if (!getClosedReason(day)) return day;
+    }
+    return null;
+  }
+
+  function goToDate(date) {
+    if (!date || isSameDate(date, state.date)) return;
+    state.date = startOfDay(date);
+    closeFloatingMenus();
+    syncDateControl();
+    refreshData();
   }
 
   function startOfDay(date) {
@@ -405,6 +428,9 @@ import { mountTabPill } from "./tab-pill.js";
       if (state.calendarOpen) closeDatePicker();
       else openDatePicker();
     });
+    document.getElementById("date-today")?.addEventListener("click", () => goToDate(kstToday()));
+    document.getElementById("date-prev")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, -1)));
+    document.getElementById("date-next")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, 1)));
   }
 
   function setupSelect(name, initialOptions, defaultValue, onChange) {

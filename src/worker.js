@@ -173,8 +173,15 @@ async function neisFetchOnce(url, path) {
     throw new NeisError("NEIS 서버에 연결하지 못했습니다.", "NETWORK_ERROR", 502);
   }
 
-  let payload;
-  const bytes = await readBounded(response, 1024 * 1024);
+  // The fetch signal also aborts a body that arrives too slowly, so map read failures the same way.
+  let payload, bytes;
+  try {
+    bytes = await readBounded(response, 1024 * 1024, {timeoutMs: NEIS_ATTEMPT_TIMEOUT_MS});
+  } catch (error) {
+    if (["TimeoutError", "AbortError"].includes(error?.name) || error?.code === "READ_TIMEOUT") throw new NeisError("NEIS 응답 대기 시간이 초과되었습니다.", "UPSTREAM_TIMEOUT", 504);
+    if (error?.code === "BODY_TOO_LARGE") throw new NeisError("NEIS 응답이 허용 크기를 초과했습니다.", "INVALID_RESPONSE", 502);
+    throw new NeisError("NEIS 응답을 끝까지 받지 못했습니다.", "NETWORK_ERROR", 502);
+  }
   try { payload = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw new NeisError("NEIS 응답 형식을 확인하지 못했습니다.", "INVALID_RESPONSE", 502); }
 

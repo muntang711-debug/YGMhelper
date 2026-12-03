@@ -257,7 +257,6 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .otp-ok { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #ffffff; font: 600 17px/1 var(--font); opacity: 0; pointer-events: none; }
 .otp-ok svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 #otp-input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; opacity: 0; cursor: text; }
-.otp:has(#otp-input:focus-visible) .otp-boxes { outline: 2px solid var(--accent); outline-offset: 4px; }
 .otp.is-error .otp-boxes { animation: auth-shake 240ms var(--ease); }
 .otp.is-error .otp-box { box-shadow: inset 0 0 0 1.5px var(--danger); }
 .otp.is-disabled { opacity: .3; cursor: default; }

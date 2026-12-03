@@ -18,11 +18,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function rate(password) {
   const length = Array.from(password).length;
   if (length < MIN_LENGTH) return 0;
-  let score = 1;
-  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++;
-  if (/\d/.test(password) && /\D/.test(password)) score++;
+  // 10+ characters: 1 bar. Letters and digits mixed: +1. A symbol or mixed case: +1. 14+ characters: +1.
   // A symbol is anything that is not a letter (in any script, so Korean counts as letters) or a digit.
-  if (/[^\p{L}\p{N}]/u.test(password) || length >= 16) score++;
+  let score = 1;
+  if (/\p{L}/u.test(password) && /\p{N}/u.test(password)) score++;
+  if (/[^\p{L}\p{N}]/u.test(password) || (/[a-z]/.test(password) && /[A-Z]/.test(password))) score++;
+  if (length >= 14) score++;
   return Math.min(score, 4);
 }
 
@@ -32,7 +33,7 @@ export function mountPasswordStrength(input) {
   const meter = document.createElement("div");
   meter.className = "strength";
   meter.innerHTML = '<div class="strength-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
-    + '<div class="strength-foot"><span class="strength-word" aria-live="polite"></span><span class="strength-rules">10자 이상, 숫자·기호를 섞으면 좋아요</span></div>';
+    + '<div class="strength-foot"><span class="strength-word" aria-live="polite"></span><span class="strength-rules">숫자·기호를 섞고 14자 이상이면 좋아요</span></div>';
   // Replace the plain hint under the field; the rule line now lives in the meter.
   const note = wrap.nextElementSibling?.classList.contains("field-note") ? wrap.nextElementSibling : null;
   (note || wrap).after(meter);

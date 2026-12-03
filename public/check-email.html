@@ -32,7 +32,7 @@
 <h1>이메일 인증</h1>
 <p class="auth-flow-copy" id="code-target">메일로 받은 6자리 코드를 입력해 주세요.</p>
 <form id="verify-code-form" novalidate method="post" action="/api/auth/verify">
-<div class="otp" id="otp"><div class="otp-boxes"><input id="otp-input" name="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="6자리 인증 코드" aria-describedby="code-target code-status"></div></div>
+<div class="otp" id="otp"><div class="otp-boxes"><input id="otp-input" name="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="6자리 인증 코드" aria-describedby="code-target code-status"></div></div>
 <p id="code-status" class="code-status" role="status"></p>
 <div class="code-actions"><button type="button" id="resend-code" class="text-button">코드 다시 받기</button></div>
 <section id="password-step" class="password-step" aria-labelledby="password-step-title" hidden>

@@ -5,7 +5,7 @@ import {renderAuthEmail} from '../src/auth-email.js';
 test('the sign-up email carries the 6-digit code, its expiry and no link to click',()=>{
  const mail=renderAuthEmail('verify','048213',10);
  assert(mail.html.includes('role="presentation"'));
- for(const digit of '048213')assert(mail.html.includes(`>${digit}</td>`));
+ assert(mail.html.includes('>048213</td>'),'the code is one text run so it copies without tabs');
  assert(mail.text.includes('인증 코드: 048213'));
  assert(mail.text.includes('10분')&&mail.html.includes('10분'));
  assert(!mail.html.includes('#token=')&&!mail.html.includes('<script')&&!mail.html.includes('http://'));

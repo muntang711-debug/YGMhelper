@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>쿠키 정책 | YGMhelper</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body class="auth-page legal-page">
+  <a class="skip-link" href="#main">본문 바로가기</a>
+  <div id="app">
+    <p class="beta-banner">베타 서비스 · 정식 출시 때 베타 계정과 데이터가 초기화돼요.</p>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="YGMhelper 홈">YGMhelper</a>
+      <div class="topbar-actions">
+        <a id="member-link" class="member-link" href="/login.html" hidden>로그인</a>
+        <button id="theme-toggle" class="icon-button" type="button" aria-label="화면 테마 바꾸기" title="화면 테마 바꾸기">
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 15.2A8.5 8.5 0 0 1 8.8 3.4 8.5 8.5 0 1 0 20.6 15.2Z"></path></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main" class="page-shell auth-shell">
+      <article class="auth-content legal-content">
+        <h1>쿠키 정책</h1>
+        <p class="legal-meta">시행일 2026년 12월 3일</p>
+        <p>YGMhelper는 서비스가 동작하는 데 꼭 필요한 쿠키와 브라우저 저장소만 써요. 광고·분석·추적 쿠키와 다른 사이트의 추적 스크립트는 쓰지 않아요. 그래서 따로 쿠키 동의를 받지 않고, 이 페이지와 <a href="/privacy.html">개인정보처리방침</a>으로 알려요.</p>
+
+        <section aria-labelledby="c1">
+          <h2 id="c1">쿠키</h2>
+          <div class="legal-table" role="region" aria-label="쿠키 목록" tabindex="0">
+            <table>
+              <caption class="sr-only">서비스가 쓰는 쿠키</caption>
+              <thead><tr><th scope="col">이름</th><th scope="col">용도</th><th scope="col">기간</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>__Host-ygm_session</code></th><td>로그인 상태 유지(로그인할 때만)</td><td>브라우저를 닫을 때까지, 로그인 유지를 선택하면 30일</td></tr>
+                <tr><th scope="row"><code>__Host-ygm_verify</code></th><td>가입한 브라우저에서 이메일 인증 링크를 열면 자동 로그인(가입할 때만)</td><td>30분</td></tr>
+                <tr><th scope="row"><code>__Host-ygm_admin</code></th><td>관리자 로그인 상태 유지(관리자만)</td><td>브라우저를 닫을 때까지</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>세 쿠키 모두 이 사이트에서만 읽을 수 있고(HttpOnly·Secure·SameSite), 다른 사이트로 전달되지 않아요. 로그인, 회원가입, 비밀번호 찾기, 인증 메일 재요청 화면의 로봇 확인(Cloudflare Turnstile)은 사람인지 확인하는 동안에만 Cloudflare가 정보를 처리해요.</p>
+        </section>
+
+        <section aria-labelledby="c2">
+          <h2 id="c2">브라우저 저장소</h2>
+          <div class="legal-table" role="region" aria-label="브라우저 저장소 목록" tabindex="0">
+            <table>
+              <caption class="sr-only">서비스가 쓰는 브라우저 저장소 항목</caption>
+              <thead><tr><th scope="col">이름</th><th scope="col">용도</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>ygmhelper-theme</code></th><td>밝은 화면·어두운 화면 선택</td></tr>
+                <tr><th scope="row"><code>ygmhelper-grade</code>, <code>ygmhelper-class</code></th><td>마지막으로 본 학년과 반</td></tr>
+                <tr><th scope="row"><code>ygmhelper-classes-v2-…</code></th><td>학년별 반 목록(다시 불러오는 시간을 줄이기 위해)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>이 값은 이용자의 브라우저에만 저장되고 서버로 보내지 않아요.</p>
+        </section>
+
+        <section aria-labelledby="c3">
+          <h2 id="c3">거부하는 방법</h2>
+          <p>브라우저 설정에서 쿠키와 사이트 데이터를 막거나 지울 수 있어요. 쿠키를 막으면 로그인이 필요한 기능을 쓸 수 없지만, 급식과 비회원 시간표는 그대로 볼 수 있어요. 저장소를 막으면 테마와 학년·반 선택이 다음 방문 때 초기화돼요.</p>
+        </section>
+      </article>
+    </main>
+    <footer class="site-footer">
+      <nav aria-label="정책">
+        <a href="/privacy.html"><strong>개인정보처리방침</strong></a>
+        <a href="/terms.html">이용약관</a>
+        <a href="/cookies.html">쿠키 정책</a>
+      </nav>
+      <p>문의 <a href="mailto:support@ygmhelper.xyz">support@ygmhelper.xyz</a> · 급식·시간표 자료 NEIS 교육정보 개방 포털, 컴시간</p>
+    </footer>
+  </div>
+  <script src="/js/site-theme.js" type="module"></script>
+  <script src="/js/membership.js" type="module"></script>
+</body>
+</html>

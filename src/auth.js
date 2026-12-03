@@ -8,7 +8,7 @@ const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).joi
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const digest = value => hex(sha256(encoder.encode(value)));
 const cookieName = '__Host-ygm_session';
-const consentVersion = '2026-11-06-email-beta';
+const consentVersion = '2026-12-03-terms';
 const reply = (body,status=200,extra={}) => Response.json(body,{status,headers:{...SECURITY_HEADERS,'Cache-Control':'no-store',...extra}});
 const fail = (error,status=400,field) => reply({ok:false,error,...field?{field}:{}},status);
 const cookie = (token,persistent=false) => `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict${!token?'; Max-Age=0':persistent?'; Max-Age=2592000':''}`;
@@ -162,7 +162,7 @@ export async function authHandler(request,env,ctx) {
  let row;
  if(action==='signup'){
   if(env.REGISTRATION_OPEN!=='true')return fail('회원가입을 준비 중입니다.',503);
-  if(body.age14!==true||body.privacy!==true||body.betaReset!==true||body.consentVersion!==consentVersion)return fail('필수 동의 항목을 확인해 주세요.');
+  if(body.age14!==true||body.terms!==true||body.privacy!==true||body.betaReset!==true||body.consentVersion!==consentVersion)return fail('필수 동의 항목을 확인해 주세요.');
   if(!env.EMAIL?.send)return fail('메일을 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.',503);
   if(!await limit(env,'mail-email:'+email,3))return fail('요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
   const existing=await env.DB.prepare('SELECT id FROM members WHERE username=? OR email=?').bind(username,email).first();if(existing)return fail('이미 사용 중인 아이디 또는 이메일입니다. 미인증 계정은 인증 메일을 다시 요청해 주세요.',409);

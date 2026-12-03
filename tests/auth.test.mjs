@@ -38,7 +38,7 @@ function setup(t){
  return {db,env,mails,get bots(){return bots;}};
 }
 function req(action,body={},extra={}){return new Request('https://localhost/api/auth/'+action,{method:'POST',headers:{Origin:'https://localhost','Content-Type':'application/json',...extra},body:JSON.stringify(body)});}
-const signup=(token='signup:1')=>({username:'student_1',email:'student@example.com',age14:true,privacy:true,betaReset:true,consentVersion:'2026-11-06-email-beta',turnstile:token});
+const signup=(token='signup:1')=>({username:'student_1',email:'student@example.com',age14:true,terms:true,privacy:true,betaReset:true,consentVersion:'2026-12-03-terms',turnstile:token});
 const tokenOf=mail=>mail.text.match(/#token=([a-f0-9]{64})/)[1];
 async function register(ctx){assert.equal((await authHandler(req('signup',signup()),ctx.env)).status,200);assert.equal((await authHandler(req('verify',{password,token:tokenOf(ctx.mails[0])}),ctx.env)).status,200);return authHandler(req('login',{username:'student_1',password,turnstile:'login:first'}),ctx.env);}
 
@@ -69,7 +69,7 @@ test('consent, email, origin and reused CAPTCHA are checked',async t=>{
  assert.equal((await authHandler(req('signup',signup()),c.env)).status,403);
  assert.equal((await authHandler(req('signup',{...signup('signup:2'),privacy:false}),c.env)).status,400);
  assert.equal((await authHandler(req('signup',{...signup('signup:3'),betaReset:false}),c.env)).status,400);
-});
+ assert.equal((await authHandler(req('signup',{...signup('signup:4'),terms:false}),c.env)).status,400);});
 test('password reset is single-use, invalidates all sessions, and never auto logs in',async t=>{
  const c=setup(t);const login=await register(c);const cookie=login.headers.get('Set-Cookie').split(';')[0];assert(await memberSession(new Request('https://localhost',{headers:{Cookie:cookie}}),c.env));
  assert.equal((await authHandler(req('forgot',{email:'student@example.com',turnstile:'forgot:1'}),c.env)).status,200);const token=tokenOf(c.mails[1]);

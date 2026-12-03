@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/css/auth.css?v=20261110-hover">
 </head>
 <body class="auth-page">
+  <a class="skip-link" href="#main">본문 바로가기</a>
   <div id="app">
     <p class="beta-banner">베타 서비스 · 정식 출시 때 베타 계정과 데이터가 초기화돼요.</p>
     <header class="topbar">
@@ -15,7 +16,7 @@
 
       <div class="topbar-actions">
         <a id="member-link" class="member-link" href="/login.html" hidden>로그인</a>
-      <button id="theme-toggle" class="icon-button" type="button" aria-label="테마 변경" title="테마 변경">
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="화면 테마 바꾸기" title="화면 테마 바꾸기">
         <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
@@ -26,7 +27,7 @@
       </button>
       </div>
     </header>
-    <main class="page-shell auth-shell">
+    <main id="main" class="page-shell auth-shell">
       <div class="auth-content">
 <h1>로그인</h1>
 <form id="login-form" name="login-form" novalidate data-action="login" method="post" action="/api/auth/login">
@@ -38,6 +39,14 @@
 <nav class="auth-links" aria-label="계정 도움말"><a href="/forgot.html">비밀번호 찾기</a><a href="/signup.html">회원가입</a></nav>
       </div>
     </main>
+    <footer class="site-footer">
+      <nav aria-label="정책">
+        <a href="/privacy.html"><strong>개인정보처리방침</strong></a>
+        <a href="/terms.html">이용약관</a>
+        <a href="/cookies.html">쿠키 정책</a>
+      </nav>
+      <p>문의 <a href="mailto:support@ygmhelper.xyz">support@ygmhelper.xyz</a> · 급식·시간표 자료 NEIS 교육정보 개방 포털, 컴시간</p>
+    </footer>
   </div>
   <script src="/js/site-theme.js" type="module"></script>
   <script src="/js/auth.js?v=20261121-email-proof" type="module"></script>

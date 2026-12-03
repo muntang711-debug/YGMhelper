@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/css/auth.css?v=20261110-hover">
 </head>
 <body class="auth-page">
+  <a class="skip-link" href="#main">본문 바로가기</a>
   <div id="app">
     <p class="beta-banner">베타 서비스 · 정식 출시 때 베타 계정과 데이터가 초기화돼요.</p>
     <header class="topbar">
@@ -15,7 +16,7 @@
 
       <div class="topbar-actions">
         <a id="member-link" class="member-link" href="/login.html" hidden>로그인</a>
-      <button id="theme-toggle" class="icon-button" type="button" aria-label="테마 변경" title="테마 변경">
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="화면 테마 바꾸기" title="화면 테마 바꾸기">
         <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
@@ -26,19 +27,38 @@
       </button>
       </div>
     </header>
-    <main class="page-shell auth-shell">
+    <main id="main" class="page-shell auth-shell">
       <div class="auth-content">
 <h1>회원가입</h1>
 <form id="signup-form" name="signup-form" novalidate data-action="signup" method="post" action="/api/auth/signup">
 <div class="auth-field"><input name="email" id="email" type="email" autocapitalize="none" spellcheck="false" autocomplete="section-contact email" maxlength="254" placeholder=" " required><label for="email">이메일</label><fieldset aria-hidden="true"><legend><span>이메일</span></legend></fieldset></div>
 <div class="auth-field"><input name="username" id="username" type="text" autocapitalize="none" spellcheck="false" autocomplete="section-account username" pattern="[A-Za-z0-9_]{4,24}" minlength="4" maxlength="24" placeholder=" " required><label for="username">아이디</label><fieldset aria-hidden="true"><legend><span>아이디</span></legend></fieldset></div><p class="field-note">영문, 숫자, 밑줄 4~24자</p>
-<div class="auth-consents"><label class="check-label"><input type="checkbox" name="age14" required><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span>만 14세 이상이에요. <small>필수</small></span></label><label class="check-label"><input type="checkbox" name="privacy" required><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의해요. <small>필수</small></span></label><label class="check-label"><input type="checkbox" name="betaReset" required><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span>정식 출시 때 베타 계정과 데이터가 초기화돼요. <small>필수</small></span></label></div>
+<fieldset class="auth-consents"><legend>약관 동의</legend>
+<label class="check-label"><input type="checkbox" name="age14" required><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span>만 14세 이상이에요 <small>필수</small></span></label>
+<label class="check-label"><input type="checkbox" name="terms" required><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span><a href="/terms.html" target="_blank" rel="noopener">이용약관</a>에 동의해요 <small>필수</small></span></label>
+<label class="check-label"><input type="checkbox" name="privacy" required aria-describedby="privacy-notice"><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span>개인정보 수집·이용에 동의해요 <small>필수</small></span></label>
+<dl class="consent-notice" id="privacy-notice">
+<div><dt>목적</dt><dd>회원 식별, 로그인, 이메일 인증, 비밀번호 재설정</dd></div>
+<div><dt>항목</dt><dd>아이디, 이메일, 비밀번호(해시로 저장)</dd></div>
+<div><dt>보유 기간</dt><dd>탈퇴할 때까지(인증하지 않은 계정은 24시간)</dd></div>
+<div><dt>거부할 권리</dt><dd>동의하지 않을 수 있어요. 그러면 회원가입을 할 수 없지만 급식과 비회원 시간표는 볼 수 있어요. <a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침 전문</a></dd></div>
+</dl>
+<label class="check-label"><input type="checkbox" name="betaReset" required><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span>정식 출시 때 베타 계정과 데이터가 초기화되는 것을 확인했어요 <small>필수</small></span></label>
+</fieldset>
 <div id="robot-check"></div><p id="form-status" role="status"></p><button class="auth-submit" type="submit" disabled>회원가입</button>
 </form>
 <p class="auth-bottom">이미 계정이 있나요? <a href="/login.html">로그인</a></p>
 
       </div>
     </main>
+    <footer class="site-footer">
+      <nav aria-label="정책">
+        <a href="/privacy.html"><strong>개인정보처리방침</strong></a>
+        <a href="/terms.html">이용약관</a>
+        <a href="/cookies.html">쿠키 정책</a>
+      </nav>
+      <p>문의 <a href="mailto:support@ygmhelper.xyz">support@ygmhelper.xyz</a> · 급식·시간표 자료 NEIS 교육정보 개방 포털, 컴시간</p>
+    </footer>
   </div>
   <script src="/js/site-theme.js" type="module"></script>
   <script src="/js/auth.js?v=20261121-email-proof" type="module"></script>

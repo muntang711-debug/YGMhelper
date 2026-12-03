@@ -16,7 +16,7 @@
 - Secret `TURNSTILE_SECRET`, `NEIS_API_KEY`, `TEACHER_NAME_MAP`은 공개 저장소에 없음.
 - 회원 DDL: `auth-migrations/`. 급식 DDL: `migrations/`.
 - 만료 세션/메일 토큰/시도 제한 기록과 가입 후 24시간이 지난 미인증 계정은 5분마다 scheduled handler에서 정리.
-- 신규 가입은 2026-11-06-email-beta 동의 버전과 정식 출시 초기화 동의를 요구.
+- 신규 가입은 2026-12-03-terms 동의 버전(만 14세 이상, 이용약관, 개인정보 수집·이용, 정식 출시 초기화 확인)을 요구.
 
 ## 정식 출시 전
 

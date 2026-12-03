@@ -299,3 +299,24 @@ test('Comcigan POST layout recovers from a stale GET endpoint and reads randomiz
   assert.deepEqual(result.items.map(i=>i.subject),['국어','수학']);assert.equal(result.updatedAt,'2026-12-02 14:06:14');
   assert.ok(posts.some(body=>/^75018_/.test(atob(decodeURIComponent(body)))));
 });
+test('NEIS retries a transient failure once, then serves the last good answer before failing',async t=>{
+  quiet(t);const store=new Map();
+  globalThis.caches={default:{put:async(key,response)=>{store.set(String(key),await response.text());},match:async key=>store.has(String(key))?new Response(store.get(String(key))):undefined}};
+  t.after(()=>{delete globalThis.caches;});
+  const env=environment(t);let mode='ok',calls=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    calls++;assert.equal(new URL(String(url)).pathname,'/hub/mealServiceDietInfo');
+    if(mode==='flaky'&&calls===1)throw Object.assign(new Error('slow'),{name:'TimeoutError'});
+    if(mode==='down')throw Object.assign(new Error('slow'),{name:'TimeoutError'});
+    if(mode==='badkey')return Response.json({RESULT:{CODE:'ERROR-290'}});
+    return Response.json(neis);
+  });
+  const meal=async()=>worker.fetch(request('/api/meal?date='+today),env);
+  assert.equal((await meal()).status,200);assert.equal(calls,1);assert.equal(store.size,1);
+  assert.ok(![...store.keys()][0].includes('KEY='),'the API key must not be part of the cache key');
+  mode='flaky';calls=0;assert.equal((await meal()).status,200);assert.equal(calls,2);
+  mode='down';calls=0;const fallback=await meal();assert.equal(fallback.status,200);assert.equal(calls,2);
+  assert.deepEqual((await fallback.json()).items,['밥 (5)','우유 (2)']);
+  store.clear();calls=0;assert.equal((await meal()).status,504);assert.equal(calls,2);
+  mode='badkey';calls=0;assert.equal((await meal()).status,502);assert.equal(calls,1);
+});

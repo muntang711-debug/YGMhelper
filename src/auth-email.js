@@ -36,8 +36,40 @@ function button(label,link) {
  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 8px;"><tr><td bgcolor="${C.blue}" style="border-radius:14px;"><a href="${link}" style="display:inline-block;padding:16px 28px;border-radius:14px;background:${C.blue};color:#ffffff;font-family:${FONT};font-size:16px;font-weight:600;line-height:1.25;text-decoration:none;">${label}</a></td></tr></table>`;
 }
 
+const kstDate=at=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric'}).format(new Date(at));
+
+function shell(title,preview,inner) {
+ return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:${C.canvas};color:${C.text};font-family:${FONT};-webkit-font-smoothing:antialiased;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preview)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.canvas};"><tr><td align="center" style="padding:40px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
+<tr><td style="padding:0 8px 16px;"><a href="https://ygmhelper.xyz" style="color:${C.text};font-size:18px;font-weight:600;text-decoration:none;">YGMhelper</a></td></tr>
+<tr><td style="padding:32px 28px;background:${C.card};border-radius:20px;">
+<h1 style="margin:0 0 12px;color:${C.text};font-size:22px;line-height:1.4;font-weight:600;">${title}</h1>
+${inner}
+</td></tr>
+<tr><td style="padding:16px 8px 0;color:${C.soft};font-size:12px;line-height:1.6;">이 메일은 발신 전용이에요. 문의는 <a href="mailto:support@ygmhelper.xyz" style="color:${C.soft};">support@ygmhelper.xyz</a>로 보내 주세요.<br>YGMhelper · 용곡중학교 급식과 시간표</td></tr>
+</table>
+</td></tr></table></body></html>`;
+}
+
+// Result notice after a member agrees to or withdraws from promotional email.
+export function renderMarketingEmail(agreed,at) {
+ const date=kstDate(at);
+ const title=agreed?'광고성 정보 수신에 동의했어요':'광고성 정보 수신 동의를 철회했어요';
+ const result=agreed?'수신 동의':'수신 거부(동의 철회)';
+ const next=agreed?'새 기능과 이벤트 소식을 이메일로 보내 드릴게요. 원하지 않으면 계정 관리에서 언제든 끌 수 있어요.':'앞으로 광고성 이메일을 보내지 않아요. 인증 코드와 비밀번호 안내처럼 계정에 꼭 필요한 메일은 계속 받아요.';
+ const rows=[['전송자','YGMhelper'],['처리 일자',date],['처리 결과',result]];
+ const text=`YGMhelper\n\n${title}\n\n${rows.map(([k,v])=>`${k}: ${v}`).join('\n')}\n\n${next}\n\n문의: support@ygmhelper.xyz`;
+ const table=`<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:20px 0 0;border-top:1px solid ${C.line};">${rows.map(([k,v])=>`<tr><td style="padding:12px 0;border-bottom:1px solid ${C.line};color:${C.soft};font-size:14px;width:96px;">${k}</td><td style="padding:12px 0;border-bottom:1px solid ${C.line};color:${C.text};font-size:14px;font-weight:600;">${escapeHtml(v)}</td></tr>`).join('')}</table>`;
+ const html=shell(title,`${date} ${result}`,`${table}<p style="margin:20px 0 0;color:${C.sub};font-size:15px;line-height:1.6;">${next}</p>`);
+ return {html,text};
+}
+
 // kind 'verify' takes the 6-digit code; 'reset' and 'changed' take a link.
-export function renderAuthEmail(kind,value,minutes) {
+// options.marketingAt: on the sign-up mail, notes that the member agreed to promotional email on that date.
+export function renderAuthEmail(kind,value,minutes,options={}) {
  const copy=COPY[kind];
  if(!copy)throw Error('Unknown auth email kind');
  const isCode=kind==='verify';
@@ -46,7 +78,8 @@ export function renderAuthEmail(kind,value,minutes) {
  const expiry=kind==='changed'?'':isCode?`이 코드는 ${minutes}분 동안 쓸 수 있어요.`:`이 링크는 ${minutes}분 동안 한 번만 쓸 수 있어요.`;
 
  const textAction=isCode?`인증 코드: ${value}`:`${copy.button}: ${value}`;
- const text=`YGMhelper\n\n${copy.title}\n\n${copy.description}\n\n${textAction}\n${expiry?expiry+'\n':''}\n${copy.detail}\n\n문의: support@ygmhelper.xyz`;
+ const marketing=isCode&&options.marketingAt?`${kstDate(options.marketingAt)}에 광고성 정보 이메일 수신에 동의했어요. 계정 관리에서 언제든 끌 수 있어요.`:'';
+ const text=`YGMhelper\n\n${copy.title}\n\n${copy.description}\n\n${textAction}\n${expiry?expiry+'\n':''}\n${copy.detail}${marketing?'\n\n'+marketing:''}\n\n문의: support@ygmhelper.xyz`;
 
  const action=isCode
   ? `${codeBlock(safe)}<p style="margin:0;text-align:center;color:${C.soft};font-size:13px;line-height:1.6;">${expiry}</p>`
@@ -63,7 +96,7 @@ export function renderAuthEmail(kind,value,minutes) {
 <h1 style="margin:0 0 12px;color:${C.text};font-size:22px;line-height:1.4;font-weight:600;">${copy.title}</h1>
 <p style="margin:0;color:${C.sub};font-size:15px;line-height:1.6;">${copy.description}</p>
 ${action}${fallback}
-<p style="margin:28px 0 0;padding-top:20px;border-top:1px solid ${C.line};color:${C.soft};font-size:13px;line-height:1.6;">${copy.detail}</p>
+<p style="margin:28px 0 0;padding-top:20px;border-top:1px solid ${C.line};color:${C.soft};font-size:13px;line-height:1.6;">${copy.detail}</p>${marketing?`<p style="margin:12px 0 0;color:${C.soft};font-size:13px;line-height:1.6;">${marketing}</p>`:''}
 </td></tr>
 <tr><td style="padding:16px 8px 0;color:${C.soft};font-size:12px;line-height:1.6;">이 메일은 발신 전용이에요. 문의는 <a href="mailto:support@ygmhelper.xyz" style="color:${C.soft};">support@ygmhelper.xyz</a>로 보내 주세요.<br>YGMhelper · 용곡중학교 급식과 시간표</td></tr>
 </table>

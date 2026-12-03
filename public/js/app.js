@@ -115,13 +115,13 @@ import { mountTabPill } from "./tab-pill.js";
     else delete el.dataset.tone;
   }
 
+  // Skeleton in the shape of the meal card (menu rows, allergy pills, calories) with a light sweep over it.
+  const SKELETON_ROWS = [[58, 1], [46, 1], [40, 1], [52, 1], [36, 1], [30, 0], [44, 0]];
   function setLoading(kind) {
     els.cards[kind].innerHTML = `
-      <div class="loading-state">
-        <div class="loading-line wide"></div>
-        <div class="loading-line"></div>
-        <div class="loading-line"></div>
-        <div class="loading-line short"></div>
+      <div class="meal-skeleton" role="status" aria-label="급식을 불러오고 있어요">
+        <ul>${SKELETON_ROWS.map(([width, pill]) => `<li><i style="width:${width}%"></i>${pill ? "<b></b>" : ""}</li>`).join("")}</ul>
+        <div class="meal-skeleton-foot"><i></i><b></b></div>
       </div>`;
   }
 
@@ -864,10 +864,13 @@ import { mountTabPill } from "./tab-pill.js";
         loaded = true; csrf = data.csrf; canVote = ratingDate === dateParam(kstToday()) && data.canVote === true && !!csrf;
         const accessLink = panel.querySelector(".rating-login");
         accessLink.hidden = !data.requiresLogin && !data.requiresStudentVerification;
-        accessLink.href = data.requiresLogin ? "/login.html" : "/student-verification.html";
-        accessLink.textContent = data.requiresLogin ? "로그인하고 평가하기" : "학생 인증하고 평가하기";
+        // Voting needs a verified student, so guests go through login and then straight on to verification.
+        accessLink.href = data.requiresLogin ? "/login.html?next=student-verification" : "/student-verification.html";
+        accessLink.textContent = "학생 인증하고 평가하기";
         updateMealRatingPanel(panel, data);
-        showStatus(data.requiresLogin || data.requiresStudentVerification || canVote ? "" : "평가는 오늘 급식에만 등록할 수 있어요.");
+        showStatus(data.requiresLogin ? "로그인하고 학생 인증을 마치면 평가할 수 있어요."
+          : data.requiresStudentVerification ? "학생 인증을 마치면 평가할 수 있어요."
+          : canVote ? "" : "평가는 오늘 급식에만 등록할 수 있어요.");
       } catch (error) {
         if (!live()) return;
         panel.querySelector(".rating-count").textContent = "집계 실패";
@@ -995,7 +998,28 @@ import { mountTabPill } from "./tab-pill.js";
     } catch { return []; }
   }
 
+  // Signed-out visitors only get the grade 1 class 1 preview (the server enforces the same), so the
+  // pickers lock there. Their saved choice in storage is left alone for when they sign in.
+  let gradeSelect = null;
+  let guestLocked = false;
+  function lockToGuestClass() {
+    if (guestLocked) return false;
+    guestLocked = true;
+    const changed = state.grade !== "1" || state.className !== "1";
+    state.grade = "1";
+    state.className = "1";
+    gradeSelect?.set("1");
+    gradeSelect?.setDisabled(true);
+    classSelect?.setOptions([{value: "1", label: "1반"}], "1");
+    classSelect?.setDisabled(true);
+    for (const name of ["grade", "class"]) {
+      document.querySelector(`[data-select="${name}"] .select-trigger`)?.setAttribute("title", "로그인하면 학년과 반을 바꿀 수 있어요");
+    }
+    return changed;
+  }
+
   function applyClassOptions(values, persist = true, date = state.date, grade = state.grade) {
+    if (guestLocked) return false;
     if (formatDateParam(date) !== formatDateParam(state.date) || grade !== state.grade) return false;
     const options = classOptionsFromValues(values);
     if (!options.length) return false;
@@ -1077,6 +1101,9 @@ import { mountTabPill } from "./tab-pill.js";
       const [data, view] = await Promise.all([fetchJson(force ? path + "&fresh=1" : path, {signal: token.signal}), loadTimetableModule()]);
       if (!token.current()) return;
       if (teacherMode) { state.teacherId = data.teacherId; teacherSelect.setOptions(data.teachers.map(t=>({value:t.id,label:t.name})),data.teacherId); }
+      if (!teacherMode && data.preview && lockToGuestClass() && !retry) {
+        token.finish(true); await loadTimetable({force, retry: true}); return;
+      }
       if (!teacherMode && data.classes?.length) applyClassOptions(data.classes, true, date, grade);
       if (!teacherMode && state.className !== className && !retry) {
         token.finish(true); await loadTimetable({force, retry: true}); return;
@@ -1147,7 +1174,7 @@ import { mountTabPill } from "./tab-pill.js";
       } finally { button.disabled = false; button.removeAttribute("aria-busy"); }
     }));
 
-    setupSelect(
+    gradeSelect = setupSelect(
       "grade",
       [1, 2, 3].map((value) => ({ value: String(value), label: `${value}학년` })),
       state.grade,
@@ -1180,7 +1207,7 @@ import { mountTabPill } from "./tab-pill.js";
       for(const name of ['grade','class'])document.querySelector('[data-select="'+name+'"]').hidden=state.timetableMode==='teacher';
       void loadTimetable();
     }));
-    window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있어요';});
+    window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있어요';if(event.detail.signedIn===false&&lockToGuestClass())void loadTimetable();});
     const cachedInitialClasses = readCachedClassOptions();
 
     classSelect = setupSelect(

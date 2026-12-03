@@ -1,7 +1,7 @@
 import {pbkdf2Async} from '@noble/hashes/pbkdf2.js';
 import {sha256} from '@noble/hashes/sha2.js';
 import {readBounded, SECURITY_HEADERS} from './http.js';
-import {renderAuthEmail} from './auth-email.js';
+import {renderAuthEmail, renderMarketingEmail} from './auth-email.js';
 
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
@@ -72,7 +72,7 @@ export async function memberSession(request,env) {
  const token=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
  if(!validToken(token))return null;
  const now=Date.now();
- const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,m.id,m.username,m.student_verified_at,m.student_quiz_attempts FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
+ const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
  if(session&&now-session.last_seen>60000)await env.DB.prepare('UPDATE member_sessions SET last_seen=? WHERE token_hash=?').bind(now,session.token_hash).run();return session;
 }
 async function verifyBot(body,request,env,action) {
@@ -92,8 +92,14 @@ async function authMail(env,member,kind) {
  await env.DB.prepare('INSERT INTO auth_tokens (token_hash,member_id,kind,expires_at,issued_at,browser_hash) VALUES (?,?,?,?,?,?) ON CONFLICT(member_id,kind) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at,issued_at=excluded.issued_at,browser_hash=excluded.browser_hash').bind(hash,member.id,kind,now+ttl,now,member.browserHash||null).run();
  const origin=env.AUTH_ORIGIN||'https://ygmhelper.xyz';
  const subject=code?'YGMhelper 이메일 인증 코드':'YGMhelper 비밀번호 재설정';
- const content=code?renderAuthEmail('verify',code,ttl/60000):renderAuthEmail('reset',`${origin}/reset#token=${token}`,ttl/60000);
+ const content=code?renderAuthEmail('verify',code,ttl/60000,{marketingAt:member.marketingAt}):renderAuthEmail('reset',`${origin}/reset#token=${token}`,ttl/60000);
  try{await env.EMAIL.send({from:{email:'noreply@ygmhelper.xyz',name:'YGMhelper'},to:member.email,replyTo:'support@ygmhelper.xyz',subject,...content});}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE token_hash=?').bind(hash).run();throw Error('EMAIL_FAILED');}
+}
+// The law on promotional email (정보통신망법 제50조) asks that the member be told the result of agreeing or withdrawing.
+async function marketingMail(env,email,agreed,at) {
+ if(!env.EMAIL?.send||!email)return;
+ if(!await limit(env,'mail-global',100,86400000))throw Error('EMAIL_LIMIT');
+ await env.EMAIL.send({from:{email:'noreply@ygmhelper.xyz',name:'YGMhelper'},to:email,replyTo:'support@ygmhelper.xyz',subject:'YGMhelper 광고성 정보 수신 설정 결과',...renderMarketingEmail(agreed,at)});
 }
 function defer(ctx,promise) {if(ctx?.waitUntil){ctx.waitUntil(promise.catch(()=>console.error(JSON.stringify({event:'auth_mail_error'}))));return Promise.resolve();}return promise;}
 export async function authHandler(request,env,ctx) {
@@ -101,18 +107,31 @@ export async function authHandler(request,env,ctx) {
  env={...env,DB:env.AUTH_DB||env.DB};const url=new URL(request.url),action=url.pathname.split('/').pop();
  if(env.MEMBERSHIP_ENABLED!=='true')return fail('회원 기능을 준비 중입니다.',503);
  if(action==='config'&&request.method==='GET')return reply({ok:true,sitekey:env.TURNSTILE_SITEKEY||'',consentVersion,registrationOpen:env.REGISTRATION_OPEN==='true',passwordAuthAvailable:env.PASSWORD_AUTH_AVAILABLE!=='false'});
- if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env))}:null,csrf:s?.csrf||null});}
+ if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env)),marketingEmail:s.marketing_email===1,marketingEmailAt:s.marketing_email_at??null}:null,csrf:s?.csrf||null});}
  if(action==='verify-status'&&request.method==='GET'){
   const pending=await pendingVerification(request,env);
   return reply({ok:true,pending:!!pending,expired:!!pending&&pending.expires_at<=Date.now(),email:pending?maskEmail(pending.email):null,resendAt:pending?pending.issued_at+60000:null});
  }
- if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify'].includes(action))return fail('경로를 찾을 수 없습니다.',404);
+ if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify','marketing'].includes(action))return fail('경로를 찾을 수 없습니다.',404);
  if(request.method!=='POST')return fail('지원하지 않는 요청 방식입니다.',405);
  if(request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return fail('허용되지 않은 요청 출처입니다.',403);
  if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('JSON 요청이 필요합니다.',415);
  let body;try{body=JSON.parse(new TextDecoder().decode(await readBounded(request,4096,{request:true})));}catch{return fail('요청을 확인해 주세요.');}
  if(!body||typeof body!=='object'||Array.isArray(body))return fail('요청을 확인해 주세요.');
  const ip=request.headers.get('CF-Connecting-IP')||'local';
+ if(action==='marketing'){
+  const session=await memberSession(request,env);
+  if(!session)return fail('다시 로그인해 주세요.',401);
+  if(!sessionCsrfValid(request,session))return fail('페이지를 새로고침한 후 다시 시도해 주세요.',403);
+  if(typeof body.marketingEmail!=='boolean')return fail('요청을 확인해 주세요.');
+  if(!await limit(env,'marketing:'+session.id,10))return fail('잠시 후 다시 시도해 주세요.',429);
+  const agreed=body.marketingEmail;
+  if((session.marketing_email===1)===agreed)return reply({ok:true,marketingEmail:agreed,marketingEmailAt:session.marketing_email_at??null});
+  const now=Date.now();
+  await env.DB.prepare('UPDATE members SET marketing_email=?,marketing_email_at=? WHERE id=?').bind(agreed?1:0,now,session.id).run();
+  await defer(ctx,marketingMail(env,session.email,agreed,now));
+  return reply({ok:true,marketingEmail:agreed,marketingEmailAt:now});
+ }
  if(action==='student-verify'){
   const session=await memberSession(request,env);
   if(!session)return fail('로그인 후 학생 인증을 진행해 주세요.',401);
@@ -233,14 +252,16 @@ export async function authHandler(request,env,ctx) {
  if(action==='signup'){
   if(env.REGISTRATION_OPEN!=='true')return fail('회원가입을 준비 중입니다.',503);
   if(body.age14!==true||body.terms!==true||body.privacy!==true||body.betaReset!==true||body.consentVersion!==consentVersion)return fail('필수 동의 항목을 확인해 주세요.');
+  if(body.marketing!==undefined&&typeof body.marketing!=='boolean')return fail('요청을 확인해 주세요.');
+  const marketingAt=body.marketing===true?Date.now():null;
   if(!env.EMAIL?.send)return fail('메일을 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.',503);
   if(!await limit(env,'mail-email:'+email,3))return fail('요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
   const existing=await env.DB.prepare('SELECT id FROM members WHERE username=? OR email=?').bind(username,email).first();if(existing)return fail('이미 사용 중인 아이디 또는 이메일입니다. 미인증 계정은 인증 메일을 다시 요청해 주세요.',409);
   const id=crypto.randomUUID();
-  const inserted=await env.DB.prepare("INSERT OR IGNORE INTO members (id,username,email,email_verified,password_hash,salt,consent_version,created_at) VALUES (?,?,?,0,'','',?,?)").bind(id,username,email,consentVersion,Date.now()).run();
+  const inserted=await env.DB.prepare("INSERT OR IGNORE INTO members (id,username,email,email_verified,password_hash,salt,consent_version,created_at,marketing_email,marketing_email_at) VALUES (?,?,?,0,'','',?,?,?,?)").bind(id,username,email,consentVersion,Date.now(),marketingAt?1:0,marketingAt).run();
   if(!inserted.meta.changes)return fail('이미 사용 중인 아이디 또는 이메일입니다.',409);
   const browser=random();
-  try{await authMail(env,{id,email,browserHash:digest(browser)},'verify');}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(id).run();await env.DB.prepare('DELETE FROM members WHERE id=?').bind(id).run();return fail('인증 메일을 보내지 못했습니다. 잠시 후 다시 가입해 주세요.',503);}
+  try{await authMail(env,{id,email,browserHash:digest(browser),marketingAt},'verify');}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(id).run();await env.DB.prepare('DELETE FROM members WHERE id=?').bind(id).run();return fail('인증 메일을 보내지 못했습니다. 잠시 후 다시 가입해 주세요.',503);}
   return reply({ok:true,verificationRequired:true},200,{'Set-Cookie':verificationCookie(browser)});
  }
  row=await env.DB.prepare('SELECT id,username,password_hash,salt,email_verified FROM members WHERE username=?').bind(username).first();

@@ -10,9 +10,10 @@ const sessionSchema=await fs.readFile(new URL('../auth-migrations/0003_session_p
 const awaitStudentSchema=await fs.readFile(new URL('../auth-migrations/0004_student_verification.sql',import.meta.url),'utf8');
 const quizLimitsSchema=await fs.readFile(new URL('../auth-migrations/0005_student_quiz_limits.sql',import.meta.url),'utf8');
 const adminSchema=await fs.readFile(new URL('../auth-migrations/0006_admin.sql',import.meta.url),'utf8');
+const marketingSchema=await fs.readFile(new URL('../auth-migrations/0007_marketing_consent.sql',import.meta.url),'utf8');
 const password='a-long-local-test-password';
 function setup(t){
- const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(schema);db.exec(sessionSchema);db.exec(awaitStudentSchema);db.exec(quizLimitsSchema);db.exec(adminSchema);t.after(()=>db.close());
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(schema);db.exec(sessionSchema);db.exec(awaitStudentSchema);db.exec(quizLimitsSchema);db.exec(adminSchema);db.exec(marketingSchema);t.after(()=>db.close());
  const DB={
   prepare(sql){
    const args=[];
@@ -256,4 +257,34 @@ test('remember choice controls cookie and server lifetime without extending defa
  assert(await memberSession(new Request('https://localhost',{headers:{Cookie:cookie}}),c.env));
  assert.equal(await memberSession(new Request('https://localhost',{headers:{Cookie:normal.headers.get('Set-Cookie').split(';')[0]}}),c.env),null);
  c.db.exec('UPDATE member_sessions SET expires_at=0');assert.equal(await memberSession(new Request('https://localhost',{headers:{Cookie:cookie}}),c.env),null);
+});
+test('guests always get the grade 1 class 1 preview, whatever grade and class they ask for',async t=>{
+ const {env}=setup(t);const {dateParam,selectableRange}=await import('../public/js/common.js');const date=dateParam(selectableRange().minDate);let asked;
+ t.mock.method(globalThis,'fetch',async url=>{asked=new URL(url).searchParams.get('GRADE');return Response.json({misTimetable:[{head:[{RESULT:{CODE:'INFO-000'}}]},{row:[{ALL_TI_YMD:date,GRADE:'1',CLASS_NM:'1',PERIO:'1',ITRT_CNTNT:'국어'},{ALL_TI_YMD:date,GRADE:'3',CLASS_NM:'2',PERIO:'1',ITRT_CNTNT:'체육'}]}]});});
+ t.mock.method(console,'log',()=>{});
+ const b=await (await worker.fetch(new Request('https://localhost/api/timetable?date='+date+'&grade=3&class=2&view=week'),env)).json();
+ assert.equal(asked,'1');assert.equal(b.grade,'1');assert.equal(b.class,'1');assert.equal(b.preview,true);assert.deepEqual(b.days[0].items.map(i=>i.subject),['국어']);
+});
+test('marketing email consent is optional at sign-up, stored with its date and noted in the code mail',async t=>{
+ const c=setup(t);
+ assert.equal((await authHandler(req('signup',{...signup(),marketing:'yes'}),c.env)).status,400);
+ const r=await authHandler(req('signup',{...signup('signup:2'),marketing:true}),c.env);assert.equal(r.status,200);
+ const row=c.db.prepare('SELECT marketing_email,marketing_email_at FROM members').get();assert.equal(row.marketing_email,1);assert(row.marketing_email_at>0);
+ assert(c.mails[0].text.includes('광고성 정보 이메일 수신에 동의했어요'));
+ const c2=setup(t);assert.equal((await authHandler(req('signup',signup()),c2.env)).status,200);
+ const plain=c2.db.prepare('SELECT marketing_email,marketing_email_at FROM members').get();assert.equal(plain.marketing_email,0);assert.equal(plain.marketing_email_at,null);
+ assert(!c2.mails[0].text.includes('광고성'));
+});
+test('members can turn marketing email on and off with CSRF and get a result notice each time',async t=>{
+ const c=setup(t);const r=await register(c),b=await r.json(),cookie=r.headers.get('Set-Cookie').split(';')[0];const before=c.mails.length;
+ const session=await (await authHandler(new Request('https://localhost/api/auth/session',{headers:{Cookie:cookie}}),c.env)).json();assert.equal(session.user.marketingEmail,false);
+ assert.equal((await authHandler(req('marketing',{marketingEmail:true},{Cookie:cookie}),c.env)).status,403);
+ assert.equal((await authHandler(req('marketing',{marketingEmail:'on'},{Cookie:cookie,'X-CSRF-Token':b.csrf}),c.env)).status,400);
+ const on=await (await authHandler(req('marketing',{marketingEmail:true},{Cookie:cookie,'X-CSRF-Token':b.csrf}),c.env)).json();
+ assert.equal(on.marketingEmail,true);assert(on.marketingEmailAt>0);assert.equal(c.db.prepare('SELECT marketing_email FROM members').get().marketing_email,1);
+ assert.equal(c.mails.length,before+1);assert(c.mails.at(-1).text.includes('처리 결과: 수신 동의'));assert(c.mails.at(-1).text.includes('전송자: YGMhelper'));
+ const again=await (await authHandler(req('marketing',{marketingEmail:true},{Cookie:cookie,'X-CSRF-Token':b.csrf}),c.env)).json();assert.equal(again.marketingEmail,true);assert.equal(c.mails.length,before+1,'no notice when nothing changed');
+ const off=await (await authHandler(req('marketing',{marketingEmail:false},{Cookie:cookie,'X-CSRF-Token':b.csrf}),c.env)).json();
+ assert.equal(off.marketingEmail,false);assert.equal(c.db.prepare('SELECT marketing_email FROM members').get().marketing_email,0);assert(c.mails.at(-1).text.includes('수신 거부(동의 철회)'));
+ assert.equal((await authHandler(req('marketing',{marketingEmail:true}),c.env)).status,401);
 });

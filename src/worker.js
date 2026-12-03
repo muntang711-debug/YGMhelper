@@ -614,9 +614,10 @@ async function handleClasses(url, env) {
   });
 }
 
+// Signed-out visitors get a teaser: grade 1 class 1 only, whatever they ask for.
 async function publicTimetable(url, env) {
-  const date=url.searchParams.get("date")||"", grade=url.searchParams.get("grade")||"", className=url.searchParams.get("class")||"1";
-  if(!validDate(date)||!/^[1-3]$/.test(grade)||!/^\d{1,2}$/.test(className)||Number(className)<1||Number(className)>99)return json({ok:false,error:"날짜와 학년·반을 확인해 주세요."},400);
+  const date=url.searchParams.get("date")||"", grade="1", className="1";
+  if(!validDate(date))return json({ok:false,error:"날짜를 확인해 주세요."},400);
   if(comciganWeekForDate(date)===null)return json({ok:true,date,grade,class:className,classes:[],items:[],available:false,preview:true,source:"neis"});
   const monday=new Date(utcDayValue(dateParts(date))),weekday=monday.getUTCDay();monday.setUTCDate(monday.getUTCDate()-(weekday===0?6:weekday-1));
   const friday=new Date(monday);friday.setUTCDate(friday.getUTCDate()+4);
@@ -783,7 +784,8 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
       period,
       subject: lesson.subject,
       teacher: env.TEACHER_NAMES_VERIFIED ? teacherDisplayName(lesson.teacher, lesson.teacherId, names) : lesson.teacher.replace(/[^*]$/, '*'),
-      location,
+      // Rooms say where students are during the day, so only verified students see them.
+      location: env.TEACHER_NAMES_VERIFIED ? location : "",
       changed: Boolean(lesson.changed || dailyValue !== originalValue),
       originalSubject: originalLesson.subject || ""
     });

@@ -3,8 +3,8 @@
 .auth-page .topbar { border-bottom-color: transparent; }
 
 .auth-content { width: min(100%, 440px); margin: 48px auto 64px; }
-.auth-content h1 { margin: 0 0 32px; font-size: 28px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
-.auth-content h2 { margin: 32px 0 8px; font-size: 18px; line-height: 1.45; font-weight: 700; letter-spacing: -.01em; }
+.auth-content h1 { margin: 0 0 32px; font-size: 28px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
+.auth-content h2 { margin: 32px 0 8px; font-size: 18px; line-height: 1.45; font-weight: 600; letter-spacing: -.01em; }
 .auth-content p { color: var(--text-sub); font-size: 15px; line-height: 1.6; }
 .auth-content a { color: var(--accent-text); text-underline-offset: 3px; }
 
@@ -99,7 +99,7 @@
   border-radius: var(--radius-xl);
   background: var(--accent);
   color: var(--accent-contrast);
-  font: 700 17px/1.25 var(--font);
+  font: 600 17px/1.25 var(--font);
   text-decoration: none;
   cursor: pointer;
   transition: opacity var(--dur-base) var(--ease);
@@ -164,7 +164,7 @@
 }
 .account-grid { display: grid; gap: 16px; }
 .account-grid > section { margin: 0; padding: 24px; border-radius: var(--radius-3xl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.account-grid h2 { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+.account-grid h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
 .account-grid > section > p { margin: 0 0 16px; }
 .student-account [hidden] { display: none; }
 .account-grid .primary-link {
@@ -201,3 +201,118 @@
   .account-heading { align-items: flex-start; }
   .account-grid > section { padding: 20px; }
 }
+
+/* ---------- Sign-up consents ---------- */
+fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--line); }
+.auth-consents legend { padding: 0 0 4px; color: var(--text); font-size: 15px; font-weight: 600; }
+.consent-notice { display: grid; gap: 4px; margin: -4px 0 8px 34px; padding: 12px 16px; border-radius: var(--radius-m); background: var(--surface-muted); font-size: 13px; line-height: 1.5; }
+.consent-notice > div { display: grid; grid-template-columns: 72px 1fr; gap: 8px; }
+.consent-notice dt { color: var(--text-soft); font-weight: 600; }
+.consent-notice dd { margin: 0; color: var(--text-sub); }
+
+/* ---------- Policy documents ---------- */
+.legal-page .auth-content.legal-content { width: min(100%, 720px); }
+.legal-content h1 { margin-bottom: 8px; }
+.legal-content .legal-meta { margin: 0 0 24px; color: var(--text-soft); font-size: 14px; }
+.legal-content section { margin-top: 40px; scroll-margin-top: 80px; }
+.legal-content h2 { margin: 0 0 12px; }
+.legal-content p, .legal-content li { color: var(--text-sub); font-size: 15px; line-height: 1.7; }
+.legal-content ul { margin: 8px 0; padding-left: 20px; }
+.legal-content li + li { margin-top: 4px; }
+.legal-content code { padding: 2px 6px; border-radius: var(--radius-xs); background: var(--surface-muted); color: var(--text); font-size: 13px; }
+.legal-toc { margin: 24px 0 0; padding: 16px 20px; border-radius: var(--radius-xl); background: var(--surface-muted); }
+.legal-toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+.legal-toc li { font-size: 14px; line-height: 2; }
+.legal-toc a { color: var(--text-sub); text-decoration: none; }
+.legal-toc a:hover { color: var(--accent-text); text-decoration: underline; }
+.legal-table { margin: 12px 0; overflow-x: auto; border-radius: var(--radius-xl); box-shadow: inset 0 0 0 1px var(--line); }
+.legal-table table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
+.legal-table th, .legal-table td { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; color: var(--text-sub); }
+.legal-table thead th { background: var(--surface-muted); color: var(--text-soft); font-size: 13px; font-weight: 600; }
+.legal-table tbody th { width: 160px; color: var(--text); font-weight: 600; }
+.legal-table tr:last-child > * { border-bottom: 0; }
+.legal-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) { .legal-toc ol { columns: 1; } }
+
+/* ---------- 6-digit code step (js/otp-code.js, js/verify-code.js) ---------- */
+.code-content .auth-flow-copy b { color: var(--text); font-weight: 600; }
+.otp { position: relative; width: min(360px, 100%); margin: 8px auto 0; cursor: text; }
+.otp-boxes { position: relative; height: 56px; border-radius: var(--radius-l); }
+.otp-box {
+  --otp-active: 0;
+  --otp-fill: 0;
+  position: absolute;
+  top: 0;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--success) calc(var(--otp-fill) * 100%), color-mix(in srgb, var(--accent-soft) calc(var(--otp-active) * 100%), var(--surface-muted)));
+  box-shadow: inset 0 0 0 calc(var(--otp-active) * 1.5px) var(--accent);
+  color: var(--text);
+  font: 600 24px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.otp-box i { display: block; font-style: normal; }
+.otp-caret { position: absolute; left: 50%; top: 16px; width: 2px; height: 24px; margin-left: -1px; border-radius: 1px; background: var(--accent); opacity: 0; }
+.otp-ok { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #ffffff; font: 600 17px/1 var(--font); opacity: 0; pointer-events: none; }
+.otp-ok svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#otp-input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; opacity: 0; cursor: text; }
+.otp:has(#otp-input:focus-visible) .otp-boxes { outline: 2px solid var(--accent); outline-offset: 4px; }
+.otp.is-error .otp-boxes { animation: auth-shake 240ms var(--ease); }
+.otp.is-error .otp-box { box-shadow: inset 0 0 0 1.5px var(--danger); }
+.otp.is-disabled { opacity: .3; cursor: default; }
+.code-status { min-height: 21px; margin: 16px 0 0 !important; color: var(--text-soft) !important; font-size: 14px !important; text-align: center; }
+.code-status.is-error { color: var(--danger-text) !important; font-weight: 500; }
+.code-status.is-success { color: var(--success) !important; font-weight: 500; }
+:root[data-theme="dark"] .code-status.is-success { color: #4cc38a !important; }
+.code-actions { margin-top: 4px; text-align: center; }
+.text-button { min-height: 44px; padding: 0 12px; border-radius: var(--radius-m); background: transparent; color: var(--accent-text); font: 600 15px/1.25 var(--font); cursor: pointer; transition: background-color var(--dur-base) var(--ease); }
+.text-button:hover:not(:disabled) { background: var(--surface-muted); }
+.text-button:disabled { color: var(--text-tertiary); cursor: default; font-variant-numeric: tabular-nums; }
+.password-step { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); animation: fade-up var(--dur-slow) var(--ease) both; }
+.password-step h2 { margin: 0 0 4px; }
+
+/* ---------- Springy text fields (js/springy-input.js) ---------- */
+/* The real input keeps focus, selection and autofill; a mirror layer draws the characters. */
+.auth-field.is-springy input { color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; font-kerning: none; letter-spacing: 0; }
+.auth-field.is-springy input:-webkit-autofill { -webkit-text-fill-color: transparent !important; }
+.auth-field.is-springy input::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); color: transparent; }
+.springy-layer { grid-area: input; position: relative; z-index: 1; align-self: center; height: 24px; margin: 0 16px; overflow: hidden; pointer-events: none; }
+.has-password-toggle .springy-layer { margin-right: 52px; }
+.springy-text { position: absolute; left: 0; top: 0; height: 24px; white-space: pre; color: var(--text); font: 400 17px/24px var(--font); font-kerning: none; }
+.springy-text .ch { display: inline-block; transform-origin: 50% 80%; }
+.springy-text .ch.in { animation: springy-drop .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms); }
+.springy-text .ch.out { position: absolute; top: 0; animation: springy-out .34s cubic-bezier(.5, 0, .75, 0) forwards; }
+.springy-text .ch.nope { animation: springy-nope .46s ease both; animation-delay: var(--d, 0ms); }
+.springy-caret { position: absolute; left: 0; top: 2px; width: 2px; height: 20px; border-radius: 2px; background: var(--accent); opacity: 0; transform-origin: left center; }
+@keyframes springy-drop {
+  0% { transform: translateY(14px) rotate(-16deg) scale(.5); opacity: 0; filter: blur(3px); }
+  55% { transform: translateY(-3px) rotate(4deg) scale(1.1); opacity: 1; filter: none; }
+  80% { transform: translateY(1px) rotate(-1deg) scale(.98); }
+  100% { transform: none; }
+}
+@keyframes springy-out { to { transform: translateY(-18px) rotate(20deg) scale(.5); opacity: 0; filter: blur(3px); } }
+@keyframes springy-nope { 0%, 100% { transform: none; } 20% { transform: translateX(-4px) rotate(-8deg); } 40% { transform: translateX(4px) rotate(6deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(1px); } }
+
+/* ---------- Password strength (js/password-strength.js) ---------- */
+.strength { margin-top: 12px; }
+.strength-bars { display: flex; gap: 6px; }
+.strength-bars i { position: relative; flex: 1; height: 6px; overflow: hidden; border-radius: 3px; background: var(--grey-200); }
+.strength-bars b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; }
+.strength-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; line-height: 1.5; }
+.strength-word { flex: 0 0 auto; font-weight: 600; }
+.strength-rules { color: var(--text-soft); text-align: right; }
+
+/* ---------- Hold to confirm (js/hold-button.js, account deletion) ---------- */
+.auth-submit.hold-button { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--danger-soft); color: var(--danger-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent); transition: background-color 150ms ease-out, color 150ms ease-out, opacity var(--dur-base) var(--ease); }
+.auth-submit.hold-button[data-complete] { background: var(--danger); color: #ffffff; box-shadow: none; }
+.hold-fill { position: absolute; inset: 0; background: currentColor; opacity: .15; pointer-events: none; transition: opacity 150ms ease-out; }
+.hold-button[data-complete] .hold-fill { opacity: 0; }
+.hold-label { position: relative; display: grid; place-items: center; width: 100%; height: 24px; overflow: hidden; }
+.hold-text { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; transition: opacity 200ms cubic-bezier(.23, 1, .32, 1), transform 200ms cubic-bezier(.23, 1, .32, 1), filter 200ms cubic-bezier(.23, 1, .32, 1); }
+.hold-text.is-entering { opacity: 0; transform: translateY(10px); filter: blur(2px); }
+.hold-text.is-leaving { opacity: 0; transform: translateY(-10px); filter: blur(2px); }
+.hold-text svg { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.hold-check { stroke-dasharray: 16; stroke-dashoffset: 16; animation: hold-draw 300ms cubic-bezier(.23, 1, .32, 1) 100ms forwards; }
+@keyframes hold-draw { to { stroke-dashoffset: 0; } }
+@media (hover: hover) and (pointer: fine) { .auth-submit.hold-button:not([data-complete]):not(:disabled):hover { background: color-mix(in srgb, var(--danger) 14%, var(--danger-soft)); } }

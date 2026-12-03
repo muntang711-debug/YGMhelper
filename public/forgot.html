@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/css/auth.css?v=20261110-hover">
 </head>
 <body class="auth-page">
+  <a class="skip-link" href="#main">본문 바로가기</a>
   <div id="app">
     <p class="beta-banner">베타 서비스 · 정식 출시 때 베타 계정과 데이터가 초기화돼요.</p>
     <header class="topbar">
@@ -15,7 +16,7 @@
 
       <div class="topbar-actions">
         <a id="member-link" class="member-link" href="/login.html" hidden>로그인</a>
-      <button id="theme-toggle" class="icon-button" type="button" aria-label="테마 변경" title="테마 변경">
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="화면 테마 바꾸기" title="화면 테마 바꾸기">
         <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
@@ -26,14 +27,23 @@
       </button>
       </div>
     </header>
-    <main class="page-shell auth-shell">
+    <main id="main" class="page-shell auth-shell">
       <div class="auth-content">
-<h1>비밀번호 찾기</h1><form id="forgot-form" name="forgot-form" novalidate data-action="forgot" method="post" action="/api/auth/forgot"><div class="auth-field"><input name="email" id="email" type="email" autocapitalize="none" spellcheck="false" autocomplete="email" maxlength="254" placeholder=" " required><label for="email">가입한 이메일</label><fieldset aria-hidden="true"><legend><span>가입한 이메일</span></legend></fieldset></div><div id="robot-check"></div><p id="form-status" role="status"></p><button class="auth-submit" type="submit" disabled>메일 보내기</button></form><p class="auth-bottom"><a href="/login.html">로그인</a></p>
+<h1>비밀번호 찾기</h1><form id="forgot-form" name="forgot-form" novalidate data-action="forgot" method="post" action="/api/auth/forgot"><div class="auth-field"><input name="email" id="email" type="email" autocapitalize="none" spellcheck="false" autocomplete="email" maxlength="254" placeholder=" " required><label for="email">가입한 이메일</label><fieldset aria-hidden="true"><legend><span>가입한 이메일</span></legend></fieldset></div><div id="robot-check"></div><p id="form-status" role="status"></p><button class="auth-submit" type="submit" disabled>재설정 메일 보내기</button></form><p class="auth-bottom"><a href="/login.html">로그인</a></p>
       </div>
     </main>
+    <footer class="site-footer">
+      <nav aria-label="정책">
+        <a href="/privacy.html"><strong>개인정보처리방침</strong></a>
+        <a href="/terms.html">이용약관</a>
+        <a href="/cookies.html">쿠키 정책</a>
+      </nav>
+      <p>문의 <a href="mailto:support@ygmhelper.xyz">support@ygmhelper.xyz</a> · 급식·시간표 자료 NEIS 교육정보 개방 포털, 컴시간</p>
+    </footer>
   </div>
   <script src="/js/site-theme.js" type="module"></script>
   <script src="/js/auth.js?v=20261121-email-proof" type="module"></script>
+  <script src="/js/form-motion.js" type="module"></script>
   <script src="/js/membership.js" type="module"></script>
 </body>
 </html>

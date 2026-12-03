@@ -1,4 +1,5 @@
 import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker } from "./common.js";
+import { mountTabPill } from "./tab-pill.js";
 
 (() => {
   "use strict";
@@ -774,10 +775,13 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
     const total = Math.max(0, Number(data.total) || 0);
     const average = total > 0 && Number.isFinite(Number(data.average))
       ? Number(data.average).toFixed(1)
-      : "집계 없음";
+      : "아직 평가가 없어요";
     const averageElement = panel.querySelector(".rating-average");
     const totalElement = panel.querySelector(".rating-count");
-    if (averageElement) averageElement.textContent = average;
+    if (averageElement) {
+      averageElement.textContent = average;
+      averageElement.classList.toggle("is-empty", total === 0);
+    }
     if (totalElement) totalElement.textContent = total + "표";
 
     const mine = Number(data.myRating) || 0;
@@ -1181,6 +1185,7 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
       switchMobileView(view);
       els.mobileSwitch.querySelector(`[data-view="${view}"]`).focus();
     });
+    mountTabPill(els.mobileSwitch, els.mobileSwitch.querySelector(".switch-indicator"));
 
     document.addEventListener("click", (event) => {
       if (!event.target.closest(".date-control")) closeDatePicker();

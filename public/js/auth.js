@@ -53,7 +53,7 @@ form?.addEventListener('submit',async event=>{
  document.querySelectorAll('.password-toggle[aria-pressed="true"]').forEach(toggle=>toggle.click());
  const fields=new FormData(form);busy=true;enable();button.setAttribute('aria-busy','true');message('처리하고 있어요.');
  try{
-  const data=await api(action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
+  const data=await api(action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),terms:fields.has('terms'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
   finished=true;linkToken='';
   if(data.verificationRequired||action==='resend')location.replace('/check-email');
   else if(action==='forgot')location.replace('/reset-email');

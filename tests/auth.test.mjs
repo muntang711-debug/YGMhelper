@@ -38,9 +38,11 @@ function setup(t){
  return {db,env,mails,get bots(){return bots;}};
 }
 function req(action,body={},extra={}){return new Request('https://localhost/api/auth/'+action,{method:'POST',headers:{Origin:'https://localhost','Content-Type':'application/json',...extra},body:JSON.stringify(body)});}
-const signup=(token='signup:1')=>({username:'student_1',email:'student@example.com',age14:true,privacy:true,betaReset:true,consentVersion:'2026-11-06-email-beta',turnstile:token});
+const signup=(token='signup:1')=>({username:'student_1',email:'student@example.com',age14:true,terms:true,privacy:true,betaReset:true,consentVersion:'2026-12-03-terms',turnstile:token});
 const tokenOf=mail=>mail.text.match(/#token=([a-f0-9]{64})/)[1];
-async function register(ctx){assert.equal((await authHandler(req('signup',signup()),ctx.env)).status,200);assert.equal((await authHandler(req('verify',{password,token:tokenOf(ctx.mails[0])}),ctx.env)).status,200);return authHandler(req('login',{username:'student_1',password,turnstile:'login:first'}),ctx.env);}
+const codeOf=mail=>mail.text.match(/인증 코드: (\d{6})/)[1];
+const verifyCookie=response=>({Cookie:response.headers.get('Set-Cookie').split(';')[0]});
+async function register(ctx){const r=await authHandler(req('signup',signup()),ctx.env);assert.equal(r.status,200);assert.equal((await authHandler(req('verify',{password,code:codeOf(ctx.mails[0])},verifyCookie(r)),ctx.env)).status,200);return authHandler(req('login',{username:'student_1',password,turnstile:'login:first'}),ctx.env);}
 
 test('email proof is required to set a password, legacy pending credentials are replaced and verification cannot be replayed',async t=>{
  const c=setup(t),pendingPassword='a-legacy-pending-password';
@@ -48,16 +50,19 @@ test('email proof is required to set a password, legacy pending credentials are 
  const member=c.db.prepare('SELECT * FROM members').get();assert.equal(member.password_hash,'');assert.equal(member.salt,'');assert.equal(member.email_verified,0);
  const salt='c'.repeat(64);
  c.db.prepare('UPDATE members SET password_hash=?,salt=?').run(await passwordHash(pendingPassword,salt),salt);
- const token=tokenOf(c.mails[0]);assert.notEqual(c.db.prepare('SELECT token_hash FROM auth_tokens').get().token_hash,token);assert(!c.mails[0].text.includes(password));
- assert.equal((await authHandler(req('verify',{token}),c.env)).status,400);
+ const code=codeOf(c.mails[0]),browser=verifyCookie(r);assert.notEqual(c.db.prepare('SELECT token_hash FROM auth_tokens').get().token_hash,code);assert(!c.mails[0].text.includes(password));
+ assert.equal(c.mails[0].subject,'YGMhelper 인증 코드 '+code);assert(!c.mails[0].text.includes('#token='));
+ assert.equal((await authHandler(req('verify',{code}),c.env)).status,400);
+ assert.equal((await authHandler(req('verify',{code,password}),c.env)).status,410,'a code only works from the browser that signed up');
  assert.equal(c.db.prepare('SELECT email_verified FROM members').get().email_verified,0);
  assert.equal((await authHandler(req('login',{username:'student_1',password:pendingPassword,turnstile:'login:unverified'}),c.env)).status,403);
- assert.equal((await authHandler(req('verify',{token,password}),c.env)).status,200);assert.equal((await authHandler(req('verify',{token,password}),c.env)).status,400);
+ const verified=await authHandler(req('verify',{code,password},browser),c.env);assert.equal(verified.status,200);assert.equal((await verified.json()).autoLogin,true);
+ assert.equal((await authHandler(req('verify',{code,password},browser),c.env)).status,410);
  assert.equal((await authHandler(req('login',{username:'student_1',password:pendingPassword,turnstile:'login:legacy'}),c.env)).status,401);
  const login=await authHandler(req('login',{username:'student_1',password,turnstile:'login:verified'}),c.env);assert.equal(login.status,200);assert.match(login.headers.get('Set-Cookie'),/HttpOnly; Secure; SameSite=Strict/);
 });
 test('expired verification and reset links fail closed',async t=>{
- const c=setup(t);await authHandler(req('signup',signup()),c.env);const token=tokenOf(c.mails[0]);c.db.exec('UPDATE auth_tokens SET expires_at=0');assert.equal((await authHandler(req('verify',{token,password}),c.env)).status,400);assert.equal(c.db.prepare('SELECT email_verified FROM members').get().email_verified,0);
+ const c=setup(t);const r=await authHandler(req('signup',signup()),c.env);const code=codeOf(c.mails[0]);c.db.exec('UPDATE auth_tokens SET expires_at=0');assert.equal((await authHandler(req('verify',{code,password},verifyCookie(r)),c.env)).status,410);assert.equal(c.db.prepare('SELECT email_verified FROM members').get().email_verified,0);
  c.db.exec('UPDATE members SET email_verified=1');await authHandler(req('forgot',{email:'student@example.com',turnstile:'forgot:expired'}),c.env);
  const resetToken=tokenOf(c.mails[1]);c.db.exec('UPDATE auth_tokens SET expires_at=0');
  assert.equal((await authHandler(req('reset',{token:resetToken,password:'another-long-password'}),c.env)).status,400);
@@ -69,7 +74,7 @@ test('consent, email, origin and reused CAPTCHA are checked',async t=>{
  assert.equal((await authHandler(req('signup',signup()),c.env)).status,403);
  assert.equal((await authHandler(req('signup',{...signup('signup:2'),privacy:false}),c.env)).status,400);
  assert.equal((await authHandler(req('signup',{...signup('signup:3'),betaReset:false}),c.env)).status,400);
-});
+ assert.equal((await authHandler(req('signup',{...signup('signup:4'),terms:false}),c.env)).status,400);});
 test('password reset is single-use, invalidates all sessions, and never auto logs in',async t=>{
  const c=setup(t);const login=await register(c);const cookie=login.headers.get('Set-Cookie').split(';')[0];assert(await memberSession(new Request('https://localhost',{headers:{Cookie:cookie}}),c.env));
  assert.equal((await authHandler(req('forgot',{email:'student@example.com',turnstile:'forgot:1'}),c.env)).status,200);const token=tokenOf(c.mails[1]);
@@ -84,9 +89,10 @@ test('forgot hides account existence and does not send to unknown addresses',asy
 });
 test('mail failure rolls signup back and unverified accounts can resend',async t=>{
  const c=setup(t);c.env.EMAIL.send=async()=>{throw Error('fixture');};assert.equal((await authHandler(req('signup',signup()),c.env)).status,503);assert.equal(c.db.prepare('SELECT COUNT(*) n FROM members').get().n,0);
- c.env.EMAIL.send=async m=>{c.mails.push(m);};assert.equal((await authHandler(req('signup',signup('signup:again')),c.env)).status,200);
- c.db.exec('UPDATE auth_tokens SET issued_at=0');assert.equal((await authHandler(req('resend',{email:'student@example.com',turnstile:'resend:1'}),c.env)).status,200);assert.equal(c.mails.length,2);
- assert.equal((await authHandler(req('verify',{password,token:tokenOf(c.mails[0])}),c.env)).status,400);assert.equal((await authHandler(req('verify',{password,token:tokenOf(c.mails[1])}),c.env)).status,200);
+ c.env.EMAIL.send=async m=>{c.mails.push(m);};const first=await authHandler(req('signup',signup('signup:again')),c.env);assert.equal(first.status,200);
+ c.db.exec('UPDATE auth_tokens SET issued_at=0');const resent=await authHandler(req('resend',{email:'student@example.com',turnstile:'resend:1'}),c.env);assert.equal(resent.status,200);assert.equal(c.mails.length,2);
+ assert.equal((await authHandler(req('verify',{password,code:codeOf(c.mails[0])},verifyCookie(first)),c.env)).status,410,'resending from another browser moves the code there');
+ assert.equal((await authHandler(req('verify',{password,code:codeOf(c.mails[1])},verifyCookie(resent)),c.env)).status,200);
 });
 test('logout and deletion enforce CSRF; deletion removes email tokens too',async t=>{
  const c=setup(t);const r=await register(c),b=await r.json(),cookie=r.headers.get('Set-Cookie').split(';')[0];assert.equal((await authHandler(req('logout',{}, {Cookie:cookie}),c.env)).status,403);
@@ -100,12 +106,38 @@ test('logout and deletion enforce CSRF; deletion removes email tokens too',async
 });
 test('verification enforces 10–64 password bounds without consuming the link for invalid input',async t=>{
  const c=setup(t);
- assert.equal((await authHandler(req('signup',signup()),c.env)).status,200);
- const token=tokenOf(c.mails[0]);
- for(const length of [9,65])assert.equal((await authHandler(req('verify',{token,password:'a'.repeat(length)}),c.env)).status,400);
- assert.equal((await authHandler(req('verify',{token,password:'a'.repeat(10)}),c.env)).status,200);
- assert.equal((await authHandler(req('signup',{...signup('signup:2'),username:'student_2',email:'two@example.com'}),c.env)).status,200);
- assert.equal((await authHandler(req('verify',{token:tokenOf(c.mails[1]),password:'b'.repeat(64)}),c.env)).status,200);
+ const r=await authHandler(req('signup',signup()),c.env);assert.equal(r.status,200);
+ const code=codeOf(c.mails[0]);
+ for(let i=0;i<5;i++)for(const length of [9,65])assert.equal((await authHandler(req('verify',{code,password:'a'.repeat(length)},verifyCookie(r)),c.env)).status,400);
+ assert.equal((await authHandler(req('verify',{code,password:'a'.repeat(10)},verifyCookie(r)),c.env)).status,200,'invalid passwords do not use up code attempts');
+ const second=await authHandler(req('signup',{...signup('signup:2'),username:'student_2',email:'two@example.com'}),c.env);assert.equal(second.status,200);
+ assert.equal((await authHandler(req('verify',{code:codeOf(c.mails[1]),password:'b'.repeat(64)},verifyCookie(second)),c.env)).status,200);
+});
+test('links sent before the switch to codes still finish sign-up',async t=>{
+ const c=setup(t);const r=await authHandler(req('signup',signup()),c.env);assert.equal(r.status,200);
+ const token='d'.repeat(64);c.db.prepare('UPDATE auth_tokens SET token_hash=?').run(createHash('sha256').update(token).digest('hex'));
+ assert.equal((await authHandler(req('verify',{token,password}),c.env)).status,200);
+ assert.equal(c.db.prepare('SELECT email_verified FROM members').get().email_verified,1);
+});
+test('verification codes are bound to the browser, show a masked address, lock after the allowed tries and resend after a minute',async t=>{
+ const {CODE_ATTEMPTS}=await import('../src/auth.js');
+ const c=setup(t);const r=await authHandler(req('signup',signup()),c.env),browser=verifyCookie(r),code=codeOf(c.mails[0]);
+ const status=await authHandler(new Request('https://localhost/api/auth/verify-status',{headers:browser}),c.env);
+ assert.deepEqual(await status.json().then(({ok,pending,expired,email})=>({ok,pending,expired,email})),{ok:true,pending:true,expired:false,email:'st*****@example.com'});
+ assert.equal((await (await authHandler(new Request('https://localhost/api/auth/verify-status'),c.env)).json()).pending,false);
+ assert.equal((await authHandler(req('verify-code',{code:'12a456'},browser),c.env)).status,400);
+ assert.equal((await authHandler(req('verify-code',{code},browser),c.env)).status,200);
+ assert.equal((await authHandler(req('resend-code',{},browser),c.env)).status,429,'a new code waits a minute');
+ const wrong=code==='000000'?'111111':'000000';
+ for(let i=1;i<CODE_ATTEMPTS-1;i++){const miss=await authHandler(req('verify-code',{code:wrong},browser),c.env);assert.equal(miss.status,400);assert.equal((await miss.json()).remaining,CODE_ATTEMPTS-1-i);}
+ const last=await authHandler(req('verify-code',{code:wrong},browser),c.env);assert.equal(last.status,429);assert.equal((await last.json()).code,'CODE_LOCKED');
+ assert.equal((await authHandler(req('verify',{code,password},browser),c.env)).status,410,'the right code no longer works once locked');
+ c.db.exec('UPDATE members SET email_verified=0');
+ assert.equal((await authHandler(req('resend-code',{},browser),c.env)).status,404,'a locked code is gone, so the e-mail form is needed');
+ const again=await authHandler(req('resend',{email:'student@example.com',turnstile:'resend:locked'},browser),c.env);assert.equal(again.status,200);
+ c.db.exec('UPDATE auth_tokens SET issued_at=0');
+ const resent=await authHandler(req('resend-code',{},browser),c.env);assert.equal(resent.status,200);assert.equal(c.mails.length,3);
+ assert.equal((await authHandler(req('verify',{code:codeOf(c.mails[2]),password},browser),c.env)).status,200);
 });
 test('session expiry and account rate limits are enforced',async t=>{
  const c=setup(t),r=await register(c),cookie=r.headers.get('Set-Cookie').split(';')[0];c.db.exec('UPDATE member_sessions SET expires_at=0');assert.equal(await memberSession(new Request('https://localhost',{headers:{Cookie:cookie}}),c.env),null);
@@ -204,13 +236,16 @@ test('parallel quiz guesses stop at five and the network block also applies to a
 
 test('verification auto signs in only the browser that started signup',async t=>{
  const c=setup(t);const signupResponse=await authHandler(req('signup',signup()),c.env);const browser=signupResponse.headers.get('Set-Cookie').split(';')[0];
- const r=await authHandler(req('verify',{password,token:tokenOf(c.mails[0])},{Cookie:browser}),c.env);const b=await r.json();assert.equal(b.autoLogin,true);
+ const r=await authHandler(req('verify',{password,code:codeOf(c.mails[0])},{Cookie:browser}),c.env);const b=await r.json();assert.equal(b.autoLogin,true);
  const sessionCookie=r.headers.getSetCookie().find(v=>v.startsWith('__Host-ygm_session='));assert(sessionCookie);assert(!sessionCookie.includes('Max-Age='));
  assert.equal((await memberSession(new Request('https://localhost',{headers:{Cookie:sessionCookie.split(';')[0]}}),c.env)).username,'student_1');
- assert.equal((await authHandler(req('verify',{password,token:tokenOf(c.mails[0])},{Cookie:browser}),c.env)).status,400);
+ assert.equal((await authHandler(req('verify',{password,code:codeOf(c.mails[0])},{Cookie:browser}),c.env)).status,410);
 });
-test('a different browser verifies email but never receives an automatic session',async t=>{
- const c=setup(t);await authHandler(req('signup',signup()),c.env);const r=await authHandler(req('verify',{password,token:tokenOf(c.mails[0])},{Cookie:'__Host-ygm_verify='+'f'.repeat(64)}),c.env);
+test('a different browser cannot use the code, and a legacy link there verifies without an automatic session',async t=>{
+ const c=setup(t);await authHandler(req('signup',signup()),c.env);
+ assert.equal((await authHandler(req('verify',{password,code:codeOf(c.mails[0])},{Cookie:'__Host-ygm_verify='+'f'.repeat(64)}),c.env)).status,410);
+ const token='e'.repeat(64);c.db.prepare('UPDATE auth_tokens SET token_hash=?').run(createHash('sha256').update(token).digest('hex'));
+ const r=await authHandler(req('verify',{password,token},{Cookie:'__Host-ygm_verify='+'f'.repeat(64)}),c.env);
  assert.equal((await r.json()).autoLogin,false);assert(!r.headers.get('Set-Cookie').includes('__Host-ygm_session'));
  assert.equal(c.db.prepare('SELECT count(*) n FROM member_sessions').get().n,0);
 });

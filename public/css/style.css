@@ -48,6 +48,12 @@
   --danger-soft: #ffeeee;
   --warning-soft: #fff4e0;
   --success: #0a7d3e;            /* white text on it reaches 5:1 */
+  --strength-1: #f04452;
+  --strength-2: #fe9800;
+  --strength-3: #ffc342;
+  --strength-4: #0a7d3e;
+  --strength-3-text: #8a6500;
+  --success-text: #0a7d3e;
   --warning-text: #9a5100;
   --today-bg: var(--grey-100);
   --today-text: var(--grey-900);
@@ -114,6 +120,9 @@
   --danger-soft: #3a1d22;
   --warning-soft: #3b2c12;
   --warning-text: #ffc35b;
+  --strength-3-text: #ffd27a;
+  --success-text: #4cc38a;
+  --strength-4: #2fb36b;
   --today-bg: #2c2c35;
   --today-text: #ffffff;
   --dim: rgba(0, 0, 0, .56);

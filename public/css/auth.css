@@ -271,3 +271,34 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .text-button:disabled { color: var(--text-tertiary); cursor: default; font-variant-numeric: tabular-nums; }
 .password-step { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); animation: fade-up var(--dur-slow) var(--ease) both; }
 .password-step h2 { margin: 0 0 4px; }
+
+/* ---------- Springy text fields (js/springy-input.js) ---------- */
+/* The real input keeps focus, selection and autofill; a mirror layer draws the characters. */
+.auth-field.is-springy input { color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; font-kerning: none; letter-spacing: 0; }
+.auth-field.is-springy input:-webkit-autofill { -webkit-text-fill-color: transparent !important; }
+.auth-field.is-springy input::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); color: transparent; }
+.springy-layer { grid-area: input; position: relative; z-index: 1; align-self: center; height: 24px; margin: 0 16px; overflow: hidden; pointer-events: none; }
+.has-password-toggle .springy-layer { margin-right: 52px; }
+.springy-text { position: absolute; left: 0; top: 0; height: 24px; white-space: pre; color: var(--text); font: 400 17px/24px var(--font); font-kerning: none; }
+.springy-text .ch { display: inline-block; transform-origin: 50% 80%; }
+.springy-text .ch.in { animation: springy-drop .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms); }
+.springy-text .ch.out { position: absolute; top: 0; animation: springy-out .34s cubic-bezier(.5, 0, .75, 0) forwards; }
+.springy-text .ch.nope { animation: springy-nope .46s ease both; animation-delay: var(--d, 0ms); }
+.springy-caret { position: absolute; left: 0; top: 2px; width: 2px; height: 20px; border-radius: 2px; background: var(--accent); opacity: 0; transform-origin: left center; }
+@keyframes springy-drop {
+  0% { transform: translateY(14px) rotate(-16deg) scale(.5); opacity: 0; filter: blur(3px); }
+  55% { transform: translateY(-3px) rotate(4deg) scale(1.1); opacity: 1; filter: none; }
+  80% { transform: translateY(1px) rotate(-1deg) scale(.98); }
+  100% { transform: none; }
+}
+@keyframes springy-out { to { transform: translateY(-18px) rotate(20deg) scale(.5); opacity: 0; filter: blur(3px); } }
+@keyframes springy-nope { 0%, 100% { transform: none; } 20% { transform: translateX(-4px) rotate(-8deg); } 40% { transform: translateX(4px) rotate(6deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(1px); } }
+
+/* ---------- Password strength (js/password-strength.js) ---------- */
+.strength { margin-top: 12px; }
+.strength-bars { display: flex; gap: 6px; }
+.strength-bars i { position: relative; flex: 1; height: 6px; overflow: hidden; border-radius: 3px; background: var(--grey-200); }
+.strength-bars b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; }
+.strength-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; line-height: 1.5; }
+.strength-word { flex: 0 0 auto; font-weight: 600; }
+.strength-rules { color: var(--text-soft); text-align: right; }

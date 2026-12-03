@@ -21,7 +21,7 @@ function environment(t){
     DB:{prepare(sql){return {bind(...args){return {async all(){return {results:db.prepare(sql).all(...args)};},async first(){return db.prepare(sql).get(...args)||null;},async run(){return db.prepare(sql).run(...args);}};}};}},
     ASSETS:{async fetch(){return new Response('not found',{status:404});}}};
 }
-const authSchema=(await Promise.all(['0001_members.sql','0002_email_auth.sql','0003_session_preferences.sql','0004_student_verification.sql','0005_student_quiz_limits.sql','0006_admin.sql'].map(name=>fs.readFile(new URL('../auth-migrations/'+name,import.meta.url),'utf8')))).join('\n');
+const authSchema=(await Promise.all(['0001_members.sql','0002_email_auth.sql','0003_session_preferences.sql','0004_student_verification.sql','0005_student_quiz_limits.sql','0006_admin.sql','0007_marketing_consent.sql'].map(name=>fs.readFile(new URL('../auth-migrations/'+name,import.meta.url),'utf8')))).join('\n');
 const sessionToken='a'.repeat(64),csrf='c'.repeat(64);
 function ratingEnvironment(t){
  const env=environment(t);env.sqlite.exec(authSchema);
@@ -322,4 +322,13 @@ test('NEIS retries a transient failure once, then serves the last good answer be
   mode='slowbody';calls=0;assert.equal((await meal()).status,200);assert.equal(calls,2);
   store.clear();calls=0;assert.equal((await meal()).status,504);assert.equal(calls,2);
   mode='badkey';calls=0;assert.equal((await meal()).status,502);assert.equal(calls,1);
+});
+test('rooms are sent only to verified students',async t=>{
+ quiet(t);const env=ratingEnvironment(t),data=comciData();
+ data.자료245=[null,...[1,2,3].map(()=>[null,...[1,2,3].map(()=>[null,...[1,2,3,4,5].map(()=>['','1_과학실','2_음악실'])])])];mockComci(t,data);
+ const route='/api/timetable?date='+monday+'&grade=1&class=1&view=week';
+ const verified=await (await worker.fetch(request(route),env)).json();assert.equal(verified.days[0].items[0].location,'과학실');
+ env.sqlite.exec('UPDATE members SET student_verified_at=NULL');
+ const member=await (await worker.fetch(request(route,undefined,{'Cache-Control':'no-cache'}),env)).json();
+ assert(member.days[0].items.length>0);assert(member.days[0].items.every(item=>!item.location));assert(!JSON.stringify(member).includes('과학실'));
 });

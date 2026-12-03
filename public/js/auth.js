@@ -16,12 +16,17 @@ const message=(text,tone='')=>{if(status){status.textContent=text;status.classNa
 const enable=()=>{if(button)button.disabled=busy||finished||!config||config.passwordAuthAvailable===false;};
 function clearError(input){
  const wrapper=input.closest('.auth-field,.check-label');wrapper?.classList.remove('is-invalid','auth-shake');input.removeAttribute('aria-invalid');
- const error=document.getElementById(input.id+'-error');error?.remove();input.removeAttribute('aria-describedby');
+ const error=document.getElementById(input.id+'-error');error?.remove();describe(input,input.id+'-error',false);
+}
+// Keep other descriptions (consent notices, the strength meter) when an error message comes and goes.
+function describe(input,id,on){
+ const ids=(input.getAttribute('aria-describedby')||'').split(/\s+/).filter(x=>x&&x!==id);if(on)ids.push(id);
+ if(ids.length)input.setAttribute('aria-describedby',ids.join(' '));else input.removeAttribute('aria-describedby');
 }
 function fieldError(input,text){
  clearError(input);if(!input.id)input.id='consent-'+input.name;
  const wrapper=input.closest('.auth-field,.check-label');wrapper.classList.add('is-invalid');input.setAttribute('aria-invalid','true');
- const error=document.createElement('p');error.className='field-error';error.id=input.id+'-error';error.textContent=text;wrapper.after(error);input.setAttribute('aria-describedby',error.id);
+ const error=document.createElement('p');error.className='field-error';error.id=input.id+'-error';error.textContent=text;wrapper.after(error);describe(input,error.id,true);
  wrapper.classList.remove('auth-shake');void wrapper.offsetWidth;wrapper.classList.add('auth-shake');
 }
 function validate(){
@@ -53,12 +58,14 @@ form?.addEventListener('submit',async event=>{
  document.querySelectorAll('.password-toggle[aria-pressed="true"]').forEach(toggle=>toggle.click());
  const fields=new FormData(form);busy=true;enable();button.setAttribute('aria-busy','true');message('처리하고 있어요.');
  try{
-  const data=await api(action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),terms:fields.has('terms'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
+  const data=await api(action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),terms:fields.has('terms'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),...(action==='signup'?{marketing:fields.has('marketing')}:{}),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
   finished=true;linkToken='';
   if(data.verificationRequired||action==='resend')location.replace('/check-email');
   else if(action==='forgot')location.replace('/reset-email');
   else if(data.verified)location.replace(data.autoLogin?'/':'/email-verified');
   else if(data.reset){form.reset();location.replace('/password-changed');}
+  // Only one known follow-up page is allowed after login, so the query cannot send people elsewhere.
+  else if(action==='login'&&new URLSearchParams(location.search).get('next')==='student-verification'){form.reset();location.replace('/student-verification.html');}
   else{form.reset();location.replace('/');}
  }catch(e){if(e.code==='EMAIL_UNVERIFIED'){location.replace('/check-email');return;}if(e.field&&form.elements.namedItem(e.field)){const input=form.elements.namedItem(e.field);fieldError(input,e.message);input.focus();}message(e.message,'error');}
  finally{busy=false;button.removeAttribute('aria-busy');if(usesBot){turnstileReady=false;window.turnstile.reset(widget);}enable();}

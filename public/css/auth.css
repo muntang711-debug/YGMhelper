@@ -318,3 +318,11 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 /* The hold button's own label already says the deletion is running, so skip the busy dots. */
 .auth-submit.hold-button[aria-busy="true"] { color: #ffffff; }
 .auth-submit.hold-button[aria-busy="true"]::before { display: none; }
+
+/* Promotional email opt-in (signup and account) */
+.check-label small.is-optional { color: var(--text-soft); }
+.marketing-account .check-label { margin: 0; }
+.marketing-status { margin: 12px 0 0; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
+.marketing-status:empty { display: none; }
+.marketing-status.is-success { color: var(--success-text, var(--text-sub)); }
+.marketing-status.is-error { color: var(--danger-text, var(--danger)); }

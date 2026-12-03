@@ -60,6 +60,8 @@
   --dim: rgba(0, 0, 0, .2);
   --press-overlay: rgba(0, 0, 0, .26);
   --scrollbar-thumb: rgba(0, 23, 51, .16);
+  --skeleton: var(--grey-100);
+  --skeleton-shine: rgba(255, 255, 255, .75);
 
   /* elevation */
   --shadow-1: 0 1px 2px rgba(2, 32, 71, .04), 0 1px 1px rgba(2, 32, 71, .04);
@@ -91,6 +93,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --skeleton: rgba(255, 255, 255, .07);
+  --skeleton-shine: rgba(255, 255, 255, .07);
   --blue-500: #3485fa;
   --blue-600: #4c95fb;
   --blue-50: #202c4d;
@@ -185,12 +189,16 @@ body.modal-open { overflow: hidden; }
   background: var(--surface);
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text);
   text-decoration: none;
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -.02em;
 }
+.brand-mark { width: 28px; height: 28px; flex: 0 0 auto; }
 .topbar-actions { display: flex; align-items: center; gap: 4px; }
 .member-link {
   display: inline-flex;
@@ -317,29 +325,29 @@ body.modal-open { overflow: hidden; }
   .date-trigger:hover, .select-trigger:hover { box-shadow: inset 0 0 0 1px var(--grey-300); }
 }
 
-/* ---------- Day steppers and today ---------- */
-.date-nav { display: flex; align-items: center; gap: 8px; }
+/* ---------- Day steppers and today ----------
+   Only the date itself is a box. The arrows and "오늘" are quiet text buttons beside it. */
+.date-nav { display: flex; align-items: center; gap: 2px; }
 .date-step, .date-today {
   min-height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-m);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--text);
+  background: transparent;
+  color: var(--text-sub);
   cursor: pointer;
-  transition: box-shadow var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease), transform var(--dur-fast, 120ms) var(--ease);
+  transition: background-color var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease), transform var(--dur-fast, 120ms) var(--ease);
 }
-.date-step { width: 40px; flex: 0 0 auto; }
-.date-step svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.date-today { padding: 0 14px; font: 600 15px/1.25 var(--font); color: var(--accent); white-space: nowrap; }
+.date-step { width: 32px; flex: 0 0 auto; }
+.date-step svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.date-today { margin-left: 4px; padding: 0 10px; font: 600 14px/1.25 var(--font); color: var(--accent); white-space: nowrap; }
 .date-trigger span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.date-step:active:not(:disabled), .date-today:active:not(:disabled) { transform: scale(.96); }
-.date-step:disabled, .date-today:disabled { opacity: .35; cursor: default; }
+.date-step:active:not(:disabled), .date-today:active:not(:disabled) { transform: scale(.94); background: var(--surface-muted); }
+.date-step:disabled, .date-today:disabled { opacity: .3; cursor: default; }
 .date-today:disabled { color: var(--text-sub); }
 @media (hover: hover) and (pointer: fine) {
-  .date-step:not(:disabled):hover, .date-today:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--grey-300); }
+  .date-step:not(:disabled):hover, .date-today:not(:disabled):hover { background: var(--surface-muted); }
 }
 
 /* ---------- Calendar popover ---------- */
@@ -599,18 +607,26 @@ body.modal-open { overflow: hidden; }
 .empty-state h3 { margin: 0 0 8px; font-size: 18px; line-height: 1.45; font-weight: 600; }
 .empty-state p { margin: 0; color: var(--text-soft); font-size: 15px; line-height: 1.5; }
 
-/* 3-dot loader instead of skeleton shimmer */
-.loading-state { min-height: 340px; display: grid; place-items: center; }
-.loading-line { display: none; }
-.loading-state::before {
+/* Meal skeleton: blocks where the menu rows will be, and one band of light sweeping across them. */
+.meal-skeleton { position: relative; overflow: hidden; }
+.meal-skeleton ul { margin: 0; padding: 0; list-style: none; }
+.meal-skeleton li { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+.meal-skeleton i, .meal-skeleton b { display: block; border-radius: var(--radius-s); background: var(--skeleton); }
+.meal-skeleton li i { height: 18px; }
+.meal-skeleton li b { width: 28px; height: 22px; }
+.meal-skeleton-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.meal-skeleton-foot i { width: 34%; height: 22px; }
+.meal-skeleton-foot b { width: 112px; height: 36px; border-radius: var(--radius-m); }
+.meal-skeleton::after {
   content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--grey-300);
-  box-shadow: -16px 0 var(--grey-300), 16px 0 var(--grey-300);
-  animation: dots 960ms var(--ease) infinite;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, var(--skeleton-shine) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.4s cubic-bezier(.4, 0, .2, 1) infinite;
+  pointer-events: none;
 }
+@keyframes skeleton-sweep { to { transform: translateX(100%); } }
 
 .footer { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 40px; color: var(--text-soft); font-size: 12px; }
 
@@ -755,6 +771,7 @@ body.modal-open { overflow: hidden; }
   .beta-banner { padding: 8px 16px; }
   .topbar { min-height: 56px; padding: 0 12px 0 20px; }
   .brand { font-size: 18px; }
+  .brand-mark { width: 26px; height: 26px; }
   .page-shell { width: calc(100% - 32px); padding: 16px 0 48px; }
 
   .mobile-switch {
@@ -801,10 +818,10 @@ body.modal-open { overflow: hidden; }
   .global-toolbar .date-nav { position: relative; width: 100%; }
   .global-toolbar .date-control { position: static; flex: 1 1 auto; min-width: 0; }
   .global-toolbar .date-trigger { width: 100%; min-width: 0; }
-  .date-trigger { min-height: 48px; padding: 0 14px 0 16px; border-radius: var(--radius-l); font-size: 17px; }
-  .date-step, .date-today { min-height: 48px; border-radius: var(--radius-l); }
-  .date-step { width: 48px; }
-  .date-today { order: 3; padding: 0 16px; font-size: 16px; }
+  .date-trigger { min-height: 44px; padding: 0 12px 0 14px; font-size: 16px; }
+  .date-step, .date-today { min-height: 44px; }
+  .date-step { width: 36px; }
+  .date-today { order: 3; padding: 0 8px; }
   .date-picker { left: 0; right: auto; width: min(340px, calc(100vw - 32px)); transform-origin: top left; }
 
   .content-grid { display: block; }

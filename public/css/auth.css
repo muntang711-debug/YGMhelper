@@ -233,3 +233,41 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .legal-table tr:last-child > * { border-bottom: 0; }
 .legal-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 760px) { .legal-toc ol { columns: 1; } }
+
+/* ---------- 6-digit code step (js/otp-code.js, js/verify-code.js) ---------- */
+.code-content .auth-flow-copy b { color: var(--text); font-weight: 600; }
+.otp { position: relative; width: min(360px, 100%); margin: 8px auto 0; cursor: text; }
+.otp-boxes { position: relative; height: 56px; border-radius: var(--radius-l); }
+.otp-box {
+  --otp-active: 0;
+  --otp-fill: 0;
+  position: absolute;
+  top: 0;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--success) calc(var(--otp-fill) * 100%), color-mix(in srgb, var(--accent-soft) calc(var(--otp-active) * 100%), var(--surface-muted)));
+  box-shadow: inset 0 0 0 calc(var(--otp-active) * 1.5px) var(--accent);
+  color: var(--text);
+  font: 600 24px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.otp-box i { display: block; font-style: normal; }
+.otp-caret { position: absolute; left: 50%; top: 16px; width: 2px; height: 24px; margin-left: -1px; border-radius: 1px; background: var(--accent); opacity: 0; }
+.otp-ok { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #ffffff; font: 600 17px/1 var(--font); opacity: 0; pointer-events: none; }
+.otp-ok svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#otp-input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; opacity: 0; cursor: text; }
+.otp:has(#otp-input:focus-visible) .otp-boxes { outline: 2px solid var(--accent); outline-offset: 4px; }
+.otp.is-error .otp-boxes { animation: auth-shake 240ms var(--ease); }
+.otp.is-error .otp-box { box-shadow: inset 0 0 0 1.5px var(--danger); }
+.otp.is-disabled { opacity: .3; cursor: default; }
+.code-status { min-height: 21px; margin: 16px 0 0 !important; color: var(--text-soft) !important; font-size: 14px !important; text-align: center; }
+.code-status.is-error { color: var(--danger-text) !important; font-weight: 500; }
+.code-status.is-success { color: var(--success) !important; font-weight: 500; }
+:root[data-theme="dark"] .code-status.is-success { color: #4cc38a !important; }
+.code-actions { margin-top: 4px; text-align: center; }
+.text-button { min-height: 44px; padding: 0 12px; border-radius: var(--radius-m); background: transparent; color: var(--accent-text); font: 600 15px/1.25 var(--font); cursor: pointer; transition: background-color var(--dur-base) var(--ease); }
+.text-button:hover:not(:disabled) { background: var(--surface-muted); }
+.text-button:disabled { color: var(--text-tertiary); cursor: default; font-variant-numeric: tabular-nums; }
+.password-step { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); animation: fade-up var(--dur-slow) var(--ease) both; }
+.password-step h2 { margin: 0 0 4px; }

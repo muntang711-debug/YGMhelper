@@ -47,6 +47,7 @@
   --danger-text: #d22030;
   --danger-soft: #ffeeee;
   --warning-soft: #fff4e0;
+  --success: #0a7d3e;            /* white text on it reaches 5:1 */
   --warning-text: #9a5100;
   --today-bg: var(--grey-100);
   --today-text: var(--grey-900);

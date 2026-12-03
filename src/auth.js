@@ -26,10 +26,46 @@ export const isVerifiedStudent = session => Number(session?.student_verified_at)
 const studentIpKey = request => digest('student-quiz-ip:'+(request.headers.get('CF-Connecting-IP')||'local'));
 const studentIpBlocked = async (request,env) => !!await env.DB.prepare('SELECT ip_hash FROM student_quiz_ip_blocks WHERE ip_hash=?').bind(studentIpKey(request)).first();
 const studentLocked = (error = '학생 인증 기회를 모두 사용했습니다.') => reply({ok:false,error,code:'STUDENT_VERIFICATION_LOCKED'},429);
-async function limit(env,key,max,period=900000) {
+async function bump(env,key,period=900000) {
  const now=Date.now(),bucket=Math.floor(now/period);
  const row=await env.DB.prepare('INSERT INTO auth_attempts (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(digest(key+':'+bucket),now+period).first();
- return row.count<=max;
+ return row.count;
+}
+const limit = async (env,key,max,period=900000) => await bump(env,key,period)<=max;
+
+// Sign-up email verification uses a 6-digit code. The code is stored only as a hash bound to the member,
+// can be tried only from the browser that signed up (its verify cookie), expires after 10 minutes and is
+// discarded after CODE_ATTEMPTS tries.
+const CODE_TTL = 600000;
+export const CODE_ATTEMPTS = 8;
+const validCode = value => typeof value==='string' && /^\d{6}$/.test(value);
+const codeHash = (memberId,code) => digest(`verify-code:${memberId}:${code}`);
+function newCode() {
+ // Rejection sampling keeps every 6-digit value equally likely (4294000000 is a multiple of 10^6).
+ const box=new Uint32Array(1);
+ do crypto.getRandomValues(box); while(box[0]>=4294000000);
+ return String(box[0]%1000000).padStart(6,'0');
+}
+const maskEmail = email => {const [local,domain]=String(email).split('@');return `${local.slice(0,Math.min(2,local.length-1))}${'*'.repeat(Math.max(1,Math.min(6,local.length-2)))}@${domain}`;};
+async function pendingVerification(request,env) {
+ const browser=readCookie(request,'__Host-ygm_verify');
+ if(!validToken(browser))return null;
+ return env.DB.prepare("SELECT t.member_id,t.token_hash,t.issued_at,t.expires_at,m.email FROM auth_tokens t JOIN members m ON m.id=t.member_id WHERE t.kind='verify' AND t.browser_hash=? AND m.email_verified=0").bind(digest(browser)).first();
+}
+const codeExpired = () => reply({ok:false,error:'인증 코드가 만료됐어요. 새 코드를 받아 주세요.',code:'CODE_EXPIRED'},410);
+async function checkCode(request,env,code) {
+ if(!validCode(code))return {error:fail('6자리 숫자를 입력해 주세요.',400,'code')};
+ const pending=await pendingVerification(request,env);
+ if(!pending||pending.expires_at<=Date.now())return {error:codeExpired()};
+ const tries=await bump(env,'verify-code:'+pending.token_hash,86400000);
+ const remaining=CODE_ATTEMPTS-tries;
+ const locked=async()=>{await env.DB.prepare('DELETE FROM auth_tokens WHERE token_hash=?').bind(pending.token_hash).run();return {error:reply({ok:false,error:'입력 기회를 모두 썼어요. 새 코드를 받아 주세요.',code:'CODE_LOCKED'},429)};};
+ if(remaining<0)return locked();
+ if(!equal(codeHash(pending.member_id,code),pending.token_hash)){
+  if(remaining===0)return locked();
+  return {error:reply({ok:false,error:`코드가 맞지 않아요. ${remaining}번 더 입력할 수 있어요.`,code:'CODE_MISMATCH',remaining},400)};
+ }
+ return {pending};
 }
 export async function memberSession(request,env) {
  env={...env,DB:env.AUTH_DB||env.DB};if(env.MEMBERSHIP_ENABLED!=='true')return null;
@@ -47,15 +83,17 @@ async function verifyBot(body,request,env,action) {
 async function authMail(env,member,kind) {
  if(!env.EMAIL?.send)throw Error('EMAIL_UNAVAILABLE');
  if(!await limit(env,'mail-global',100,86400000))throw Error('EMAIL_LIMIT');
- const now=Date.now(),ttl=kind==='verify'?1800000:900000;
+ const now=Date.now(),ttl=kind==='verify'?CODE_TTL:900000;
  const previous=await env.DB.prepare('SELECT issued_at FROM auth_tokens WHERE member_id=? AND kind=?').bind(member.id,kind).first();
  if(previous&&now-previous.issued_at<60000)return;
- const token=random(),hash=digest(token);
+ // Sign-up mails carry a 6-digit code; password reset mails keep a one-time link.
+ const code=kind==='verify'?newCode():null,token=code?null:random();
+ const hash=code?codeHash(member.id,code):digest(token);
  await env.DB.prepare('INSERT INTO auth_tokens (token_hash,member_id,kind,expires_at,issued_at,browser_hash) VALUES (?,?,?,?,?,?) ON CONFLICT(member_id,kind) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at,issued_at=excluded.issued_at,browser_hash=excluded.browser_hash').bind(hash,member.id,kind,now+ttl,now,member.browserHash||null).run();
  const origin=env.AUTH_ORIGIN||'https://ygmhelper.xyz';
- const link=`${origin}/${kind==='verify'?'verify':'reset'}#token=${token}`;
- const title=kind==='verify'?'이메일 인증':'비밀번호 재설정';
- try{await env.EMAIL.send({from:{email:'noreply@ygmhelper.xyz',name:'YGMhelper'},to:member.email,replyTo:'support@ygmhelper.xyz',subject:`YGMhelper ${title}`,...renderAuthEmail(kind,link,ttl/60000)});}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE token_hash=?').bind(hash).run();throw Error('EMAIL_FAILED');}
+ const subject=code?`YGMhelper 인증 코드 ${code}`:'YGMhelper 비밀번호 재설정';
+ const content=code?renderAuthEmail('verify',code,ttl/60000):renderAuthEmail('reset',`${origin}/reset#token=${token}`,ttl/60000);
+ try{await env.EMAIL.send({from:{email:'noreply@ygmhelper.xyz',name:'YGMhelper'},to:member.email,replyTo:'support@ygmhelper.xyz',subject,...content});}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE token_hash=?').bind(hash).run();throw Error('EMAIL_FAILED');}
 }
 function defer(ctx,promise) {if(ctx?.waitUntil){ctx.waitUntil(promise.catch(()=>console.error(JSON.stringify({event:'auth_mail_error'}))));return Promise.resolve();}return promise;}
 export async function authHandler(request,env,ctx) {
@@ -64,7 +102,11 @@ export async function authHandler(request,env,ctx) {
  if(env.MEMBERSHIP_ENABLED!=='true')return fail('회원 기능을 준비 중입니다.',503);
  if(action==='config'&&request.method==='GET')return reply({ok:true,sitekey:env.TURNSTILE_SITEKEY||'',consentVersion,registrationOpen:env.REGISTRATION_OPEN==='true',passwordAuthAvailable:env.PASSWORD_AUTH_AVAILABLE!=='false'});
  if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env))}:null,csrf:s?.csrf||null});}
- if(!['signup','login','logout','delete','verify','forgot','reset','resend','student-verify'].includes(action))return fail('경로를 찾을 수 없습니다.',404);
+ if(action==='verify-status'&&request.method==='GET'){
+  const pending=await pendingVerification(request,env);
+  return reply({ok:true,pending:!!pending,expired:!!pending&&pending.expires_at<=Date.now(),email:pending?maskEmail(pending.email):null,resendAt:pending?pending.issued_at+60000:null});
+ }
+ if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify'].includes(action))return fail('경로를 찾을 수 없습니다.',404);
  if(request.method!=='POST')return fail('지원하지 않는 요청 방식입니다.',405);
  if(request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return fail('허용되지 않은 요청 출처입니다.',403);
  if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('JSON 요청이 필요합니다.',415);
@@ -111,7 +153,35 @@ export async function authHandler(request,env,ctx) {
   }else await env.DB.prepare('DELETE FROM member_sessions WHERE token_hash=?').bind(session.token_hash).run();
   return reply({ok:true},200,{'Set-Cookie':cookie('')});
  }
+ if(action==='verify-code'){
+  const checked=await checkCode(request,env,body.code);
+  return checked.error||reply({ok:true,codeVerified:true});
+ }
+ if(action==='resend-code'){
+  const pending=await pendingVerification(request,env);
+  if(!pending)return reply({ok:false,error:'가입한 브라우저에서 다시 시도하거나, 이메일로 새 코드를 요청해 주세요.',code:'NO_PENDING_SIGNUP'},404);
+  const wait=pending.issued_at+60000-Date.now();
+  if(wait>0)return reply({ok:false,error:`${Math.ceil(wait/1000)}초 뒤에 다시 받을 수 있어요.`,code:'RESEND_WAIT',resendAt:pending.issued_at+60000},429);
+  if(!await limit(env,'mail-ip:'+ip,5)||!await limit(env,'mail-email:'+pending.email,3))return fail('메일 요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
+  const browser=readCookie(request,'__Host-ygm_verify');
+  try{await authMail(env,{id:pending.member_id,email:pending.email,browserHash:digest(browser)},'verify');}catch{return fail('메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.',503);}
+  return reply({ok:true,sent:true,resendAt:Date.now()+60000},200,{'Set-Cookie':verificationCookie(browser)});
+ }
+ if(action==='verify'&&body.code!==undefined){
+  // Check the password first so an invalid password does not use up a code attempt.
+  if(!validNewPassword(body.password))return fail('비밀번호를 10~64자로 입력해 주세요.',400,'password');
+  const checked=await checkCode(request,env,body.code);
+  if(checked.error)return checked.error;
+  const salt=random(),hash=await passwordHash(body.password,salt);
+  const row=await env.DB.prepare("UPDATE members SET email_verified=1,password_hash=?,salt=? WHERE email_verified=0 AND id=(SELECT member_id FROM auth_tokens WHERE token_hash=? AND kind='verify' AND expires_at>?) RETURNING id,username").bind(hash,salt,checked.pending.token_hash,Date.now()).first();
+  if(!row)return codeExpired();
+  await env.DB.prepare("DELETE FROM auth_tokens WHERE member_id=? AND kind='verify'").bind(row.id).run();
+  const response=await createSession(request,env,row,false,{verified:true,autoLogin:true});
+  response.headers.append('Set-Cookie',verificationCookie(''));
+  return response;
+ }
  if(action==='verify'){
+  // Links sent before the switch to codes stay valid until they expire.
   if(!validToken(body.token))return fail('인증 링크가 올바르지 않습니다.');
   if(!validNewPassword(body.password))return fail('비밀번호를 10~64자로 입력해 주세요.',400,'password');
   const tokenHash=digest(body.token);

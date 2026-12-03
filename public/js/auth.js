@@ -34,8 +34,8 @@ function validate(){
    else if(input.name==='username'&&!/^[A-Za-z0-9_]{4,24}$/.test(value))error='영문, 숫자, 밑줄 4~24자로 입력해 주세요.';
    else if(input.name==='email'&&(input.validity.typeMismatch||value.length>254))error='이메일 주소를 확인해 주세요.';
    else if(input.name==='password'&&['verify','reset'].includes(action)&&Array.from(value).length<10)error='비밀번호를 10자 이상 입력해 주세요.';
-   else if(input.name==='password'&&['verify','reset'].includes(action)&&Array.from(value).length>64)error='비밀번호가 너무 깁니다.';
-   else if(input.name==='confirm'&&value!==form.elements.namedItem('password').value)error='비밀번호가 일치하지 않습니다.';
+   else if(input.name==='password'&&['verify','reset'].includes(action)&&Array.from(value).length>64)error='비밀번호가 너무 길어요.';
+   else if(input.name==='confirm'&&value!==form.elements.namedItem('password').value)error='비밀번호가 일치하지 않아요.';
   }
   if(error){fieldError(input,error);first ||= input;}
  }
@@ -43,15 +43,15 @@ function validate(){
 }
 async function api(path,body){
  const r=await fetch('/api/auth/'+path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{})},...(body?{body:JSON.stringify(body)}:{})});
- const b=await r.json();if(!r.ok||!b.ok){const error=Error(b.error||'요청을 처리하지 못했습니다.');error.field=b.field;error.code=b.code;throw error;}return b;
+ const b=await r.json();if(!r.ok||!b.ok){const error=Error(b.error||'요청을 처리하지 못했어요.');error.field=b.field;error.code=b.code;throw error;}return b;
 }
 form?.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||finished)return;
  if(!validate())return;
- if(!config||config.passwordAuthAvailable===false){message('회원 기능을 준비 중입니다. 잠시 후 다시 시도해 주세요.','error');return;}
+ if(!config||config.passwordAuthAvailable===false){message('회원 기능을 준비하고 있어요. 잠시 후 다시 시도해 주세요.','error');return;}
  if(usesBot&&!turnstileReady){message('로봇 확인을 완료해 주세요.','error');return;}
  document.querySelectorAll('.password-toggle[aria-pressed="true"]').forEach(toggle=>toggle.click());
- const fields=new FormData(form);busy=true;enable();button.setAttribute('aria-busy','true');message('처리 중입니다.');
+ const fields=new FormData(form);busy=true;enable();button.setAttribute('aria-busy','true');message('처리하고 있어요.');
  try{
   const data=await api(action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
   finished=true;linkToken='';
@@ -67,20 +67,20 @@ form?.querySelectorAll('input').forEach(input=>{if(!input.id)input.id='consent-'
 async function main(){
  if(!form)return;
  config=await api('config');
- if(config.passwordAuthAvailable===false){message('회원 기능을 점검 중입니다. 잠시 후 다시 이용해 주세요.');return;}
- if(action==='signup'&&!config.registrationOpen){message('회원가입을 준비 중입니다.');return;}
- if(['verify','reset'].includes(action)&&!/^[a-f0-9]{64}$/.test(linkToken)){finished=true;message('올바른 링크가 없습니다. 메일에 있는 링크로 접속해 주세요.','error');return;}
+ if(config.passwordAuthAvailable===false){message('회원 기능을 점검하고 있어요. 잠시 후 다시 이용해 주세요.');return;}
+ if(action==='signup'&&!config.registrationOpen){message('회원가입을 준비하고 있어요.');return;}
+ if(['verify','reset'].includes(action)&&!/^[a-f0-9]{64}$/.test(linkToken)){finished=true;message('올바른 링크가 없어요. 메일에 있는 링크로 접속해 주세요.','error');return;}
  if(action==='delete'){
   const session=await api('session');if(!session.user){location.replace('/login.html');return;}csrf=session.csrf;
   document.querySelector('#account-user').textContent=session.user.username+'님';
-  const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증 완료':session.user.studentVerificationBlocked?'학생 인증 시도가 차단되었습니다.':'미인증';
+  const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증 완료':session.user.studentVerificationBlocked?'학생 인증 시도가 차단됐어요.':'미인증';
   const studentLink=document.querySelector('#student-verify-link');if(studentLink)studentLink.hidden=!!session.user.studentVerified||!!session.user.studentVerificationBlocked;
   document.querySelector('#logout').addEventListener('click',async()=>{try{await api('logout',{});location.replace('/');}catch(e){message(e.message,'error');}});
  }else if(usesBot){
-  if(!config.sitekey){message('로봇 확인 설정을 준비 중입니다.');return;}
+  if(!config.sitekey){message('로봇 확인 설정을 준비하고 있어요.');return;}
   const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-  script.addEventListener('load',()=>{widget=window.turnstile.render('#robot-check',{sitekey:config.sitekey,action,theme:document.documentElement.dataset.theme||'auto',callback:()=>{turnstileReady=true;enable();},'expired-callback':()=>{turnstileReady=false;enable();},'error-callback':()=>{turnstileReady=false;enable();message('로봇 확인을 불러오지 못했습니다. 새로고침해 주세요.','error');}});});
-  script.addEventListener('error',()=>message('로봇 확인을 불러오지 못했습니다.','error'));document.head.append(script);
+  script.addEventListener('load',()=>{widget=window.turnstile.render('#robot-check',{sitekey:config.sitekey,action,theme:document.documentElement.dataset.theme||'auto',callback:()=>{turnstileReady=true;enable();},'expired-callback':()=>{turnstileReady=false;enable();},'error-callback':()=>{turnstileReady=false;enable();message('로봇 확인을 불러오지 못했어요. 새로고침해 주세요.','error');}});});
+  script.addEventListener('error',()=>message('로봇 확인을 불러오지 못했어요.','error'));document.head.append(script);
  }
  enable();
 }

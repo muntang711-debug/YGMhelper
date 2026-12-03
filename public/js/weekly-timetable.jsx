@@ -29,13 +29,13 @@ function MembershipGate() {
 function WeeklyTimetable({data, selectedDate, grade, className}) {
   const days = Array.isArray(data.days) ? data.days : [];
   if (data.preview && !days.some(day => day.items?.length)) {
-    return <><p className="weekly-message">NEIS 미리보기 자료가 없습니다.</p><MembershipGate /></>;
+    return <><p className="weekly-message">NEIS 미리보기 자료가 없어요.</p><MembershipGate /></>;
   }
-  if (days.length !== 5) return <p className="weekly-message">주간 시간표가 없습니다.</p>;
+  if (days.length !== 5) return <p className="weekly-message">주간 시간표가 없어요.</p>;
   const periods = Math.min(16, Math.max(data.preview ? 7 : 0, ...days.flatMap(day => (day.items || []).map(item => Number(item.period)))));
   if (!periods) {
     return <p className="weekly-message">{data.mode === 'teacher'
-      ? '선택한 선생님의 수업이 없습니다.' : '선택한 학급의 주간 시간표가 없습니다.'}</p>;
+      ? '선택한 선생님의 수업이 없어요.' : '선택한 학급의 주간 시간표가 없어요.'}</p>;
   }
   const caption = data.mode === 'teacher' ? `${data.teacherName} 교사 주간 시간표` : `${grade}학년 ${className}반 주간 시간표`;
   return <>

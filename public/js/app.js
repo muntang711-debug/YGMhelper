@@ -68,7 +68,7 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
     const month = Number(value.slice(4, 6));
 
     if (!Number.isFinite(year) || !Number.isFinite(month)) {
-      throw new Error("날짜를 학사연도로 변환할 수 없습니다.");
+      throw new Error("날짜를 학사연도로 변환할 수 없어요.");
     }
 
     return month >= 3 ? year : year - 1;
@@ -529,10 +529,10 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
       const response = await fetch(url, {...options, signal: controller.signal, headers: {Accept: "application/json", ...options.headers}, cache: "no-store"});
       const body = await response.json().catch(() => null);
       if (controller.signal.aborted) throw new DOMException("Request aborted", "AbortError");
-      if (!response.ok || !body?.ok) throw new Error(body?.error || "요청을 처리하지 못했습니다.");
+      if (!response.ok || !body?.ok) throw new Error(body?.error || "요청을 처리하지 못했어요.");
       return body;
     } catch (error) {
-      if (controller.signal.aborted && !options.signal?.aborted) throw new Error("응답 대기 시간이 초과되었습니다. 다시 시도해 주세요.");
+      if (controller.signal.aborted && !options.signal?.aborted) throw new Error("응답 대기 시간이 초과됐어요. 다시 시도해 주세요.");
       throw error;
     } finally {
       window.clearTimeout(timer);
@@ -618,7 +618,8 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
       dialog.style.setProperty("--modal-scale-y", modal._allergenScaleY);
     });
 
-    window.setTimeout(() => removeAllergenModalNow(modal), 430);
+    // Matches the 240ms dialog-contract animation in style.css.
+    window.setTimeout(() => removeAllergenModalNow(modal), 260);
   }
 
   function prepareAllergenMorph(modal, originElement, targetElement) {
@@ -700,7 +701,6 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
       <section class="allergen-dialog" role="dialog" aria-modal="true" aria-labelledby="allergen-title">
         <div class="allergen-header">
           <div>
-            <p class="allergen-kicker">ALLERGY</p>
             <h2 id="allergen-title">알레르기 정보</h2>
           </div>
           <button class="allergen-close" type="button" data-allergen-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -712,7 +712,7 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
               <div class="allergen-row is-used" style="--allergen-index:${index}">
                 <span class="allergen-number">${number}</span>
                 <span class="allergen-name">${escapeHtml(ALLERGENS[number])}</span>
-              </div>`).join("") : '<div class="allergen-empty">표시된 알레르기 번호가 없습니다.</div>'}
+              </div>`).join("") : '<div class="allergen-empty">표시된 알레르기 번호가 없어요.</div>'}
           </div>
         </div>
       </section>`;
@@ -739,7 +739,6 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
       <section class="allergen-dialog" role="dialog" aria-modal="true" aria-labelledby="allergen-title">
         <div class="allergen-header">
           <div>
-            <p class="allergen-kicker">ALLERGY</p>
             <h2 id="allergen-title">알레르기 번호 정보</h2>
           </div>
           <button class="allergen-close" type="button" data-allergen-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -838,11 +837,11 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
         accessLink.href = data.requiresLogin ? "/login.html" : "/student-verification.html";
         accessLink.textContent = data.requiresLogin ? "로그인하고 평가하기" : "학생 인증하고 평가하기";
         updateMealRatingPanel(panel, data);
-        showStatus(data.requiresLogin || data.requiresStudentVerification || canVote ? "" : "평가는 오늘 급식에만 등록할 수 있습니다.");
+        showStatus(data.requiresLogin || data.requiresStudentVerification || canVote ? "" : "평가는 오늘 급식에만 등록할 수 있어요.");
       } catch (error) {
         if (!live()) return;
         panel.querySelector(".rating-count").textContent = "집계 실패";
-        showStatus(error.message || "집계를 불러오지 못했습니다."); retry.hidden = false;
+        showStatus(error.message || "집계를 불러오지 못했어요."); retry.hidden = false;
       } finally { busy = false; if (live()) syncButtons(); }
     }
     retry.addEventListener("click", () => { void loadSummary(); });
@@ -855,7 +854,7 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
             body: JSON.stringify({date: ratingDate, rating: Number(button.dataset.rating)})});
           if (!live()) return;
           updateMealRatingPanel(panel, data); showStatus("");
-        } catch (error) { if (live()) showStatus(error.message || "평가를 저장하지 못했습니다. 다시 선택해 주세요."); }
+        } catch (error) { if (live()) showStatus(error.message || "평가를 저장하지 못했어요. 다시 선택해 주세요."); }
         finally { busy = false; if (live()) syncButtons(); }
       });
     });
@@ -867,8 +866,8 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
       els.cards.meal.innerHTML = `
         <div class="empty-state">
           <div>
-            <h3>급식 정보가 없습니다.</h3>
-            <p>선택한 날짜에는 등록된 급식 데이터가 없습니다.</p>
+            <h3>급식 정보가 없어요.</h3>
+            <p>선택한 날짜에는 등록된 급식 데이터가 없어요.</p>
           </div>
         </div>`;
       return;
@@ -989,7 +988,7 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
     try {
       const data = await fetchJson("/api/classes?date=" + formatDateParam(date) + "&grade=" + grade, {signal: token.signal});
       if (!token.current() || formatDateParam(state.date) !== formatDateParam(date) || state.grade !== grade) return;
-      if (!data.classes?.length) throw new Error("해당 학년의 반 정보를 찾을 수 없습니다.");
+      if (!data.classes?.length) throw new Error("해당 학년의 반 정보를 찾을 수 없어요.");
       applyClassOptions(data.classes, true, date, grade); success = true;
     } catch (error) {
       if (token.current() && state.grade === grade && formatDateParam(state.date) === formatDateParam(date) && !cached.length) setStatus("timetable", error.message, "error");
@@ -1068,7 +1067,7 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
   }
 
   function showLoadError(kind, retry) {
-    setStatus(kind, (kind === "meal" ? "급식을" : "시간표를") + " 불러오지 못했습니다.", "error");
+    setStatus(kind, (kind === "meal" ? "급식을" : "시간표를") + " 불러오지 못했어요.", "error");
     const button = document.createElement("button");
     button.className = "load-retry";
     button.type = "button";
@@ -1151,7 +1150,7 @@ import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createS
       for(const name of ['grade','class'])document.querySelector('[data-select="'+name+'"]').hidden=state.timetableMode==='teacher';
       void loadTimetable();
     }));
-    window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있습니다';});
+    window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있어요';});
     const cachedInitialClasses = readCachedClassOptions();
 
     classSelect = setupSelect(

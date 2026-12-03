@@ -25,7 +25,7 @@ form.addEventListener('change',clearError);
 function showError(message){error.textContent=message;error.hidden=false;for(const section of form.querySelectorAll('.quiz-question')){section.classList.remove('is-invalid');void section.offsetWidth;section.classList.add('is-invalid');}}
 async function api(path,body){
  const r=await fetch('/api/auth/'+path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{})},...(body?{body:JSON.stringify(body)}:{})});
- const data=await r.json();if(!r.ok||!data.ok){const e=new Error(data.error||'요청을 처리하지 못했습니다.');e.code=data.code;throw e;}return data;
+ const data=await r.json();if(!r.ok||!data.ok){const e=new Error(data.error||'요청을 처리하지 못했어요.');e.code=data.code;throw e;}return data;
 }
 form.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||locked||!csrf)return;clearError();
@@ -37,5 +37,5 @@ form.addEventListener('submit',async event=>{
  finally{busy=false;submit.disabled=locked;submit.removeAttribute('aria-busy');}
 });
 render();
-try{const session=await api('session');if(!session.user)location.replace('/login.html');else if(session.user.studentVerified)location.replace('/account.html');else{csrf=session.csrf;submit.disabled=!csrf;loading.hidden=true;if(session.user.studentVerificationBlocked){lockForm();showError('이 계정의 추가 인증 시도가 차단되었습니다.');}} }
-catch{loading.textContent='로그인 상태를 불러오지 못했습니다. 새로고침해 주세요.';}
+try{const session=await api('session');if(!session.user)location.replace('/login.html');else if(session.user.studentVerified)location.replace('/account.html');else{csrf=session.csrf;submit.disabled=!csrf;loading.hidden=true;if(session.user.studentVerificationBlocked){lockForm();showError('이 계정의 추가 인증 시도가 차단됐어요.');}} }
+catch{loading.textContent='로그인 상태를 불러오지 못했어요. 새로고침해 주세요.';}

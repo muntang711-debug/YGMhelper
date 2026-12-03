@@ -101,10 +101,68 @@ async function neisRequest(path, params, apiKey) {
     }
   }
 
+  // NEIS occasionally stops answering for a while. Retry transient failures once, then fall back to
+  // the last successful answer for the same query so one slow upstream does not blank the page.
+  const fallbackKey = neisFallbackKey(path, url);
+  let lastError;
+  for (let attempt = 0; attempt < NEIS_ATTEMPTS; attempt++) {
+    try {
+      const payload = await neisFetchOnce(url, path);
+      await storeNeisFallback(fallbackKey, payload);
+      return payload;
+    } catch (error) {
+      if (!(error instanceof NeisError) || !NEIS_TRANSIENT_CODES.has(error.code)) throw error;
+      lastError = error;
+    }
+  }
+  const cached = await readNeisFallback(fallbackKey);
+  if (cached) {
+    console.warn(JSON.stringify({event: "neis_fallback", path, code: lastError.code}));
+    return cached;
+  }
+  throw lastError;
+}
+
+const NEIS_ATTEMPTS = 2;
+const NEIS_ATTEMPT_TIMEOUT_MS = 5000;
+const NEIS_FALLBACK_TTL = 86400;
+const NEIS_TRANSIENT_CODES = new Set(["UPSTREAM_TIMEOUT", "NETWORK_ERROR", "HTTP_ERROR", "INVALID_RESPONSE"]);
+
+function neisFallbackKey(path, url) {
+  const query = new URLSearchParams(url.searchParams);
+  query.delete("KEY");
+  query.sort();
+  return `https://neis-fallback.ygmhelper.internal/${path}?${query}`;
+}
+
+function edgeCache() {
+  return typeof caches !== "undefined" && caches.default ? caches.default : null;
+}
+
+async function storeNeisFallback(key, payload) {
+  const cache = edgeCache();
+  if (!cache) return;
+  try {
+    await cache.put(key, new Response(JSON.stringify(payload), {headers: {"Content-Type": "application/json", "Cache-Control": `max-age=${NEIS_FALLBACK_TTL}`}}));
+  } catch {}
+}
+
+async function readNeisFallback(key) {
+  const cache = edgeCache();
+  if (!cache) return null;
+  try {
+    const response = await cache.match(key);
+    return response ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function neisFetchOnce(url, path) {
   let response;
   try {
     response = await fetch(url.toString(), {
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(NEIS_ATTEMPT_TIMEOUT_MS),
       cf: {
         cacheTtl: 300,
         cacheEverything: true

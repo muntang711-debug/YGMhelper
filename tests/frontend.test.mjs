@@ -48,7 +48,7 @@ test('blocked storage still renders data and submits session CSRF without an ano
 test('empty invalid-class response does not loop',async t=>{
   const {calls,document}=await boot(t,url=>url.startsWith('/api/timetable')?Response.json({ok:true,classes:[],items:[],invalidClass:true}):defaultResponse(url),{savedClass:'99'});
   assert.equal(calls.filter(c=>c.url.startsWith('/api/timetable')).length,1);
-  assert.match(document.querySelector('#weekly-timetable').textContent,/시간표가 없습니다/);
+  assert.match(document.querySelector('#weekly-timetable').textContent,/시간표가 없어요/);
 });
 test('verified students can switch to teacher timetable and select a teacher with the shared dropdown',async t=>{
  const {w,document,calls}=await boot(t,url=>url.startsWith('/api/teacher-timetable')?Response.json({ok:true,mode:'teacher',teacherId:'1',teacherName:'교사명',teachers:[{id:'1',name:'교사명'}],days:Array.from({length:5},(_,i)=>({date:'2026110'+(2+i),items:[{period:1,subject:'과학',classLabel:'1-1'}]}))}):defaultResponse(url));
@@ -166,7 +166,7 @@ test('weekly timetable error offers one retry and restores the table',async t=>{
  const {document}=await boot(t,url=>url.startsWith('/api/timetable')&&broken?Response.json({ok:false,error:'컴시간 시간표 응답을 해석하지 못했습니다.'},{status:502}):defaultResponse(url));
  assert.equal(document.querySelector('#weekly-timetable').textContent,'');
  assert.equal(document.querySelector('.weekly-section').hidden,true);
- assert.equal(document.querySelector('#timetable-status').textContent,'시간표를 불러오지 못했습니다.다시 시도');
+ assert.equal(document.querySelector('#timetable-status').textContent,'시간표를 불러오지 못했어요.다시 시도');
  assert.equal(document.querySelectorAll('#view-timetable .load-retry').length,1);
  broken=false;document.querySelector('#timetable-status .load-retry').click();await flush();
  assert.equal(document.querySelector('#timetable-status').hidden,true);

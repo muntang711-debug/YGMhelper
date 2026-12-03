@@ -91,7 +91,7 @@ async function authMail(env,member,kind) {
  const hash=code?codeHash(member.id,code):digest(token);
  await env.DB.prepare('INSERT INTO auth_tokens (token_hash,member_id,kind,expires_at,issued_at,browser_hash) VALUES (?,?,?,?,?,?) ON CONFLICT(member_id,kind) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at,issued_at=excluded.issued_at,browser_hash=excluded.browser_hash').bind(hash,member.id,kind,now+ttl,now,member.browserHash||null).run();
  const origin=env.AUTH_ORIGIN||'https://ygmhelper.xyz';
- const subject=code?`YGMhelper 인증 코드 ${code}`:'YGMhelper 비밀번호 재설정';
+ const subject=code?'YGMhelper 이메일 인증 코드':'YGMhelper 비밀번호 재설정';
  const content=code?renderAuthEmail('verify',code,ttl/60000):renderAuthEmail('reset',`${origin}/reset#token=${token}`,ttl/60000);
  try{await env.EMAIL.send({from:{email:'noreply@ygmhelper.xyz',name:'YGMhelper'},to:member.email,replyTo:'support@ygmhelper.xyz',subject,...content});}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE token_hash=?').bind(hash).run();throw Error('EMAIL_FAILED');}
 }

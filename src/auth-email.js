@@ -7,7 +7,7 @@ const C={canvas:'#f2f4f6',card:'#ffffff',text:'#191f28',sub:'#4e5968',soft:'#5b6
 const COPY={
  verify:{
   title:'인증 코드를 입력해 주세요',
-  preview:code=>`인증 코드 ${code}`,
+  preview:()=>'가입 화면에 입력할 6자리 코드예요',
   description:'YGMhelper 가입 화면에 아래 6자리 코드를 입력하면 이메일 인증이 끝나요.',
   detail:'직접 가입을 요청하지 않았다면 이 메일을 무시해 주세요. 코드를 입력하지 않으면 계정은 24시간 뒤 삭제돼요.'
  },

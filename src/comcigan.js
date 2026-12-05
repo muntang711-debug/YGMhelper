@@ -4,7 +4,7 @@ import { HttpError } from './http.js';
 // Decode the data only: never evaluate code returned by the upstream server.
 export function decodeComciganPage(html) {
   const marker=/\/\* hour-(?:ajax-)?obfuscated-v[12] \*\//;
-  const fail=()=>new HttpError('COMCIGAN_ERROR','컴시간 데이터 형식을 확인하지 못했습니다.');
+  const fail=()=>new HttpError('COMCIGAN_ERROR','컴시간 데이터 형식을 확인하지 못했어요.');
   for(let depth=0;marker.test(html);depth++) {
     if(depth>=8)throw fail();
     const match=html.match(/\/\* hour-(?:ajax-)?obfuscated-v[12] \*\/[\s\S]*?\}\)\((\[\[[\s\S]*?\]\]),\s*(\d{1,3})\s*\);/);
@@ -72,18 +72,18 @@ export function comciganFieldKeys(html){
 function readTextKey(html){
  const textMatch=html.match(/function\s+[\w$]+\([^)]*\)\s*\{[^{}]{0,200}?String\.fromCharCode\(([\d,\s]+)\)[\s\S]{0,800}?TextDecoder\(['"]euc-kr['"]/);
  const textKey=textMatch?textMatch[1].split(',').map(x=>Number(x.trim())):null;
- if(textKey&&(textKey.length>64||textKey.some(x=>!Number.isInteger(x)||x<0||x>255)))throw new HttpError('COMCIGAN_ERROR','컴시간 문자열 형식을 확인하지 못했습니다.');
+ if(textKey&&(textKey.length>64||textKey.some(x=>!Number.isInteger(x)||x<0||x>255)))throw new HttpError('COMCIGAN_ERROR','컴시간 문자열 형식을 확인하지 못했어요.');
  return textKey;
 }
 export function decodeComciganText(value,key){
  if(!key||typeof value!=='string'||value==='')return value;
- try{if(value.length>4096)throw Error();const text=atob(value);if(btoa(text)!==value)throw Error();const bytes=Uint8Array.from(text,(c,i)=>c.charCodeAt(0)^key[i%key.length]);return new TextDecoder('euc-kr',{fatal:true}).decode(bytes);}catch{throw new HttpError('COMCIGAN_ERROR','컴시간 문자열을 해석하지 못했습니다.');}
+ try{if(value.length>4096)throw Error();const text=atob(value);if(btoa(text)!==value)throw Error();const bytes=Uint8Array.from(text,(c,i)=>c.charCodeAt(0)^key[i%key.length]);return new TextDecoder('euc-kr',{fatal:true}).decode(bytes);}catch{throw new HttpError('COMCIGAN_ERROR','컴시간 문자열을 해석하지 못했어요.');}
 }
 export async function decodeComciganPayload(text, keyHex) {
  text=text.replace(/\0+$/g,'');
  // Older pages tag payloads enc1/enc2/enc5; newer pages use a numeric version tag with base64 parts.
  if(!/^(?:enc\d+|\d{1,16}):/.test(text))return text;
- const fail=()=>new HttpError('COMCIGAN_ERROR','컴시간 암호화 자료를 확인하지 못했습니다.');
+ const fail=()=>new HttpError('COMCIGAN_ERROR','컴시간 암호화 자료를 확인하지 못했어요.');
  try {
   const parts=text.split(':');if(!/^(?:enc[125]|\d{1,16})$/.test(parts[0])||parts.length!==4||!/^[a-f0-9]{64}$/i.test(keyHex||''))throw fail();
   const bytes=value=>{

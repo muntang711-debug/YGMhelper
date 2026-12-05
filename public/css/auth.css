@@ -128,7 +128,6 @@
 #form-status { margin: 16px 0; font-size: 14px; line-height: 1.5; }
 #form-status:empty { margin: 0 0 20px; }
 .auth-content #form-status.is-error { color: var(--danger-text); font-weight: 500; }
-.auth-content #form-status.is-success { color: var(--text); }
 .auth-shake { animation: auth-shake 240ms var(--ease); }
 
 /* text buttons under forms */
@@ -143,7 +142,6 @@
 .mail-help summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-sub); font-weight: 600; cursor: pointer; }
 .mail-help p { margin: 4px 0 8px; font-size: 14px; }
 .mail-help a { font-weight: 600; text-decoration: none; }
-.draft-note { padding: 16px 20px; border-radius: var(--radius-xl); background: var(--surface-muted); font-size: 14px !important; }
 
 /* ---------- Account page ---------- */
 .account-page .auth-content { width: min(100%, 760px); }

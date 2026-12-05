@@ -25,7 +25,7 @@ export const memberRatingKey = id => digest(`member:${id}`);
 export const isVerifiedStudent = session => Number(session?.student_verified_at) > 0;
 const studentIpKey = request => digest('student-quiz-ip:'+(request.headers.get('CF-Connecting-IP')||'local'));
 const studentIpBlocked = async (request,env) => !!await env.DB.prepare('SELECT ip_hash FROM student_quiz_ip_blocks WHERE ip_hash=?').bind(studentIpKey(request)).first();
-const studentLocked = (error = '학생 인증 기회를 모두 사용했습니다.') => reply({ok:false,error,code:'STUDENT_VERIFICATION_LOCKED'},429);
+const studentLocked = (error = '학생 인증 기회를 모두 사용했어요.') => reply({ok:false,error,code:'STUDENT_VERIFICATION_LOCKED'},429);
 async function bump(env,key,period=900000) {
  const now=Date.now(),bucket=Math.floor(now/period);
  const row=await env.DB.prepare('INSERT INTO auth_attempts (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(digest(key+':'+bucket),now+period).first();
@@ -105,17 +105,17 @@ function defer(ctx,promise) {if(ctx?.waitUntil){ctx.waitUntil(promise.catch(()=>
 export async function authHandler(request,env,ctx) {
  const ratingDB=env.AUTH_DB?env.DB:null;
  env={...env,DB:env.AUTH_DB||env.DB};const url=new URL(request.url),action=url.pathname.split('/').pop();
- if(env.MEMBERSHIP_ENABLED!=='true')return fail('회원 기능을 준비 중입니다.',503);
+ if(env.MEMBERSHIP_ENABLED!=='true')return fail('회원 기능을 준비 중이에요.',503);
  if(action==='config'&&request.method==='GET')return reply({ok:true,sitekey:env.TURNSTILE_SITEKEY||'',consentVersion,registrationOpen:env.REGISTRATION_OPEN==='true',passwordAuthAvailable:env.PASSWORD_AUTH_AVAILABLE!=='false'});
  if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env)),marketingEmail:s.marketing_email===1,marketingEmailAt:s.marketing_email_at??null}:null,csrf:s?.csrf||null});}
  if(action==='verify-status'&&request.method==='GET'){
   const pending=await pendingVerification(request,env);
   return reply({ok:true,pending:!!pending,expired:!!pending&&pending.expires_at<=Date.now(),email:pending?maskEmail(pending.email):null,resendAt:pending?pending.issued_at+60000:null});
  }
- if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify','marketing'].includes(action))return fail('경로를 찾을 수 없습니다.',404);
- if(request.method!=='POST')return fail('지원하지 않는 요청 방식입니다.',405);
- if(request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return fail('허용되지 않은 요청 출처입니다.',403);
- if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('JSON 요청이 필요합니다.',415);
+ if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify','marketing'].includes(action))return fail('경로를 찾을 수 없어요.',404);
+ if(request.method!=='POST')return fail('지원하지 않는 요청 방식이에요.',405);
+ if(request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return fail('허용되지 않은 요청 출처예요.',403);
+ if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('JSON 요청이 필요해요.',415);
  let body;try{body=JSON.parse(new TextDecoder().decode(await readBounded(request,4096,{request:true})));}catch{return fail('요청을 확인해 주세요.');}
  if(!body||typeof body!=='object'||Array.isArray(body))return fail('요청을 확인해 주세요.');
  const ip=request.headers.get('CF-Connecting-IP')||'local';
@@ -138,11 +138,11 @@ export async function authHandler(request,env,ctx) {
   if(!sessionCsrfValid(request,session))return fail('페이지를 새로고침한 후 다시 시도해 주세요.',403);
   if(isVerifiedStudent(session))return reply({ok:true,studentVerified:true});
   if(session.student_quiz_attempts>=5)return studentLocked();
-  if(await studentIpBlocked(request,env))return studentLocked('이 네트워크에서는 학생 인증을 할 수 없습니다.');
-  let answers;try{answers=JSON.parse(env.STUDENT_QUIZ_ANSWERS);}catch{return fail('학생 인증을 준비 중입니다. 잠시 후 다시 시도해 주세요.',503);}
-  if(!Array.isArray(answers.mealOrder)||answers.mealOrder.length!==3||[...answers.mealOrder].sort().join(',')!=='1,2,3'||!['main','east','cheongsol'].includes(answers.building)||!Number.isInteger(answers.floor)||answers.floor<1||answers.floor>5)return fail('학생 인증을 준비 중입니다.',503);
+  if(await studentIpBlocked(request,env))return studentLocked('이 네트워크에서는 학생 인증을 할 수 없어요.');
+  let answers;try{answers=JSON.parse(env.STUDENT_QUIZ_ANSWERS);}catch{return fail('학생 인증을 준비 중이에요. 잠시 후 다시 시도해 주세요.',503);}
+  if(!Array.isArray(answers.mealOrder)||answers.mealOrder.length!==3||[...answers.mealOrder].sort().join(',')!=='1,2,3'||!['main','east','cheongsol'].includes(answers.building)||!Number.isInteger(answers.floor)||answers.floor<1||answers.floor>5)return fail('학생 인증을 준비 중이에요.',503);
   if(!Array.isArray(body.mealOrder)||body.mealOrder.length!==3||[...body.mealOrder].sort().join(',')!=='1,2,3'||!body.mealOrder.every(Number.isInteger)||!['main','east','cheongsol'].includes(body.building)||!Number.isInteger(body.floor)||body.floor<1||body.floor>5)return fail('두 문제의 답을 모두 선택해 주세요.');
-  if(!await limit(env,'student-ip:'+ip,60,3600000))return fail('인증 요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
+  if(!await limit(env,'student-ip:'+ip,60,3600000))return fail('인증 요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
   const correct=equal(JSON.stringify(body.mealOrder),JSON.stringify(answers.mealOrder))&&body.building===answers.building&&body.floor===answers.floor;
   const now=Date.now();
   const attempt=env.DB.prepare('UPDATE members SET student_quiz_attempts=student_quiz_attempts+1,student_verified_at=CASE WHEN ? THEN ? ELSE student_verified_at END WHERE id=? AND email_verified=1 AND student_quiz_attempts<5 AND student_verified_at IS NULL RETURNING student_quiz_attempts').bind(correct?1:0,now,session.id);
@@ -155,18 +155,18 @@ export async function authHandler(request,env,ctx) {
    result=updated.results[0];
   }
   if(!result){const current=await env.DB.prepare('SELECT student_verified_at FROM members WHERE id=?').bind(session.id).first();if(isVerifiedStudent(current))return reply({ok:true,studentVerified:true});return studentLocked();}
-  if(!correct){if(result.student_quiz_attempts===5)return studentLocked('학생 인증 기회를 모두 사용했습니다. 이 네트워크에서는 추가 인증과 회원가입을 할 수 없습니다.');return fail('정답이 일치하지 않습니다. 두 문제의 답을 다시 확인해 주세요.');}
+  if(!correct){if(result.student_quiz_attempts===5)return studentLocked('학생 인증 기회를 모두 사용했어요. 이 네트워크에서는 추가 인증과 회원가입을 할 수 없어요.');return fail('정답이 일치하지 않아요. 두 문제의 답을 다시 확인해 주세요.');}
   return reply({ok:true,studentVerified:true});
  }
- if(action==='signup'&&await studentIpBlocked(request,env))return reply({ok:false,error:'현재 네트워크에서는 회원가입을 할 수 없습니다. 문의: support@ygmhelper.xyz',code:'STUDENT_VERIFICATION_LOCKED'},403);
- if(!await limit(env,'ip:'+ip,20))return fail('요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
- if(action!=='logout'&&env.PASSWORD_AUTH_AVAILABLE==='false')return fail('회원 기능을 점검 중입니다. 잠시 후 다시 이용해 주세요.',503);
+ if(action==='signup'&&await studentIpBlocked(request,env))return reply({ok:false,error:'현재 네트워크에서는 회원가입을 할 수 없어요. 문의: support@ygmhelper.xyz',code:'STUDENT_VERIFICATION_LOCKED'},403);
+ if(!await limit(env,'ip:'+ip,20))return fail('요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
+ if(action!=='logout'&&env.PASSWORD_AUTH_AVAILABLE==='false')return fail('회원 기능을 점검 중이에요. 잠시 후 다시 이용해 주세요.',503);
  if(action==='logout'||action==='delete') {
   const session=await memberSession(request,env);if(!session||!equal(request.headers.get('X-CSRF-Token'),session.csrf))return fail('다시 로그인해 주세요.',403);
   if(action==='delete'){
    if(!validPassword(body.password))return fail('비밀번호를 입력해 주세요.',400,'password');
    const row=await env.DB.prepare('SELECT password_hash,salt FROM members WHERE id=?').bind(session.id).first();
-   if(!equal(await passwordHash(body.password,row.salt),row.password_hash))return fail('비밀번호가 일치하지 않습니다.',403,'password');
+   if(!equal(await passwordHash(body.password,row.salt),row.password_hash))return fail('비밀번호가 일치하지 않아요.',403,'password');
    if(ratingDB)await ratingDB.prepare('DELETE FROM meal_ratings WHERE voter_key=?').bind(memberRatingKey(session.id)).run();
    await env.DB.batch([env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(session.id),env.DB.prepare('DELETE FROM member_sessions WHERE member_id=?').bind(session.id),env.DB.prepare('DELETE FROM members WHERE id=?').bind(session.id)]);
   }else await env.DB.prepare('DELETE FROM member_sessions WHERE token_hash=?').bind(session.token_hash).run();
@@ -201,10 +201,10 @@ export async function authHandler(request,env,ctx) {
  }
  if(action==='verify'){
   // Links sent before the switch to codes stay valid until they expire.
-  if(!validToken(body.token))return fail('인증 링크가 올바르지 않습니다.');
+  if(!validToken(body.token))return fail('인증 링크가 올바르지 않아요.');
   if(!validNewPassword(body.password))return fail('비밀번호를 10~64자로 입력해 주세요.',400,'password');
   const tokenHash=digest(body.token);
-  const invalidLink=()=>fail('만료되었거나 이미 사용한 인증 링크입니다. 다시 인증 메일을 요청해 주세요.');
+  const invalidLink=()=>fail('만료되었거나 이미 사용한 인증 링크예요. 다시 인증 메일을 요청해 주세요.');
   const proof=await env.DB.prepare("SELECT browser_hash FROM auth_tokens WHERE token_hash=? AND kind='verify' AND expires_at>?").bind(tokenHash,Date.now()).first();
   if(!proof)return invalidLink();
   const salt=random(),hash=await passwordHash(body.password,salt);
@@ -219,10 +219,10 @@ export async function authHandler(request,env,ctx) {
   return reply({ok:true,verified:true,autoLogin:false},200,{'Set-Cookie':verificationCookie('')});
  }
  if(action==='reset'){
-  if(!validToken(body.token))return fail('재설정 링크가 올바르지 않습니다.');
+  if(!validToken(body.token))return fail('재설정 링크가 올바르지 않아요.');
   if(!validNewPassword(body.password))return fail('비밀번호를 10자 이상 입력해 주세요.',400,'password');
   const now=Date.now(),row=await env.DB.prepare("DELETE FROM auth_tokens WHERE token_hash=? AND kind='reset' AND expires_at>? RETURNING member_id").bind(digest(body.token),now).first();
-  if(!row)return fail('만료되었거나 이미 사용한 링크입니다. 다시 비밀번호 찾기를 진행해 주세요.');
+  if(!row)return fail('만료되었거나 이미 사용한 링크예요. 다시 비밀번호 찾기를 진행해 주세요.');
   const salt=random(),hash=await passwordHash(body.password,salt);
   const member=await env.DB.prepare('SELECT email FROM members WHERE id=?').bind(row.member_id).first();
   await env.DB.batch([env.DB.prepare('UPDATE members SET password_hash=?,salt=? WHERE id=? AND email_verified=1').bind(hash,salt,row.member_id),env.DB.prepare('DELETE FROM member_sessions WHERE member_id=?').bind(row.member_id),env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(row.member_id)]);
@@ -232,10 +232,10 @@ export async function authHandler(request,env,ctx) {
  if(action==='forgot'||action==='resend'){
   const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
   if(!validEmail(email))return fail('이메일 주소를 확인해 주세요.',400,'email');
-  if(!await limit(env,'mail-ip:'+ip,5))return fail('메일 요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
+  if(!await limit(env,'mail-ip:'+ip,5))return fail('메일 요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
   if(!await verifyBot(body,request,env,action))return fail('로봇 확인을 다시 진행해 주세요.',403);
-  if(!await limit(env,'mail-email:'+email,3))return fail('메일 요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
-  if(!env.EMAIL?.send)return fail('메일을 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.',503);
+  if(!await limit(env,'mail-email:'+email,3))return fail('메일 요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
+  if(!env.EMAIL?.send)return fail('메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요.',503);
   const current=readCookie(request,'__Host-ygm_verify'),browser=validToken(current)?current:random();
   const task=(async()=>{const row=await env.DB.prepare('SELECT id,email,email_verified FROM members WHERE email=?').bind(email).first();if(row&&(action==='forgot'?row.email_verified===1:row.email_verified===0))await authMail(env,{...row,browserHash:action==='resend'?digest(browser):null},action==='forgot'?'reset':'verify');})();
   await defer(ctx,task);return reply({ok:true,sent:true},200,action==='resend'?{'Set-Cookie':verificationCookie(browser)}:{});
@@ -245,28 +245,28 @@ export async function authHandler(request,env,ctx) {
  if(action==='login'&&!validPassword(body.password))return fail('비밀번호를 입력해 주세요.',400,'password');
  const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
  if(action==='signup'&&!validEmail(email))return fail('이메일 주소를 확인해 주세요.',400,'email');
- if(action==='signup'&&!await limit(env,'signup:'+ip,5))return fail('요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
+ if(action==='signup'&&!await limit(env,'signup:'+ip,5))return fail('요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
  if(!await verifyBot(body,request,env,action))return fail('로봇 확인을 다시 진행해 주세요.',403);
  if(action==='login'&&!await limit(env,'account:'+username,10))return fail('잠시 후 다시 시도해 주세요.',429);
  let row;
  if(action==='signup'){
-  if(env.REGISTRATION_OPEN!=='true')return fail('회원가입을 준비 중입니다.',503);
+  if(env.REGISTRATION_OPEN!=='true')return fail('회원가입을 준비 중이에요.',503);
   if(body.age14!==true||body.terms!==true||body.privacy!==true||body.betaReset!==true||body.consentVersion!==consentVersion)return fail('필수 동의 항목을 확인해 주세요.');
   if(body.marketing!==undefined&&typeof body.marketing!=='boolean')return fail('요청을 확인해 주세요.');
   const marketingAt=body.marketing===true?Date.now():null;
-  if(!env.EMAIL?.send)return fail('메일을 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.',503);
-  if(!await limit(env,'mail-email:'+email,3))return fail('요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);
-  const existing=await env.DB.prepare('SELECT id FROM members WHERE username=? OR email=?').bind(username,email).first();if(existing)return fail('이미 사용 중인 아이디 또는 이메일입니다. 미인증 계정은 인증 메일을 다시 요청해 주세요.',409);
+  if(!env.EMAIL?.send)return fail('메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요.',503);
+  if(!await limit(env,'mail-email:'+email,3))return fail('요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
+  const existing=await env.DB.prepare('SELECT id FROM members WHERE username=? OR email=?').bind(username,email).first();if(existing)return fail('이미 사용 중인 아이디 또는 이메일이에요. 미인증 계정은 인증 메일을 다시 요청해 주세요.',409);
   const id=crypto.randomUUID();
   const inserted=await env.DB.prepare("INSERT OR IGNORE INTO members (id,username,email,email_verified,password_hash,salt,consent_version,created_at,marketing_email,marketing_email_at) VALUES (?,?,?,0,'','',?,?,?,?)").bind(id,username,email,consentVersion,Date.now(),marketingAt?1:0,marketingAt).run();
-  if(!inserted.meta.changes)return fail('이미 사용 중인 아이디 또는 이메일입니다.',409);
+  if(!inserted.meta.changes)return fail('이미 사용 중인 아이디 또는 이메일이에요.',409);
   const browser=random();
-  try{await authMail(env,{id,email,browserHash:digest(browser),marketingAt},'verify');}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(id).run();await env.DB.prepare('DELETE FROM members WHERE id=?').bind(id).run();return fail('인증 메일을 보내지 못했습니다. 잠시 후 다시 가입해 주세요.',503);}
+  try{await authMail(env,{id,email,browserHash:digest(browser),marketingAt},'verify');}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(id).run();await env.DB.prepare('DELETE FROM members WHERE id=?').bind(id).run();return fail('인증 메일을 보내지 못했어요. 잠시 후 다시 가입해 주세요.',503);}
   return reply({ok:true,verificationRequired:true},200,{'Set-Cookie':verificationCookie(browser)});
  }
  row=await env.DB.prepare('SELECT id,username,password_hash,salt,email_verified FROM members WHERE username=?').bind(username).first();
  const hash=await passwordHash(body.password,row?.salt||'0'.repeat(64));
- if(!row||!equal(hash,row.password_hash))return fail('아이디 또는 비밀번호가 일치하지 않습니다.',401);
+ if(!row||!equal(hash,row.password_hash))return fail('아이디 또는 비밀번호가 일치하지 않아요.',401);
  if(row.email_verified!==1)return reply({ok:false,error:'이메일 인증을 완료해 주세요.',code:'EMAIL_UNVERIFIED'},403);
  return createSession(request,env,row,body.remember===true);
 }

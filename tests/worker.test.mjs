@@ -332,3 +332,15 @@ test('rooms are sent only to verified students',async t=>{
  const member=await (await worker.fetch(request(route,undefined,{'Cache-Control':'no-cache'}),env)).json();
  assert(member.days[0].items.length>0);assert(member.days[0].items.every(item=>!item.location));assert(!JSON.stringify(member).includes('과학실'));
 });
+test('on a Saturday the coming week is Comcigan week 0 and the past week is not served from Comcigan',async t=>{
+ quiet(t);t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-05T03:00:00Z')});
+ const env=ratingEnvironment(t),calls=mockComci(t,comciData());
+ const weekOf=url=>{const query=String(url).split('?')[1];if(!query)return null;try{return atob(decodeURIComponent(query)).match(/_0_(\d+)/)?.[1]??null;}catch{return null;}};
+ const next=await worker.fetch(request('/api/timetable?date=20261207&grade=1&class=1&view=week'),env);const body=await next.json();
+ assert.equal(next.status,200);assert.equal(body.days[0].date,'20261207');
+ assert.deepEqual([...new Set(calls.map(weekOf).filter(Boolean))],['1'],'Comcigan is asked for its current week');
+ calls.length=0;
+ const past=await worker.fetch(request('/api/timetable?date=20261204&grade=1&class=1&view=week'),env);
+ assert(past.status>=400||!(await past.json()).days?.some(day=>day.items?.length),'the week that already ended is not filled from Comcigan');
+ assert.equal(calls.map(weekOf).filter(Boolean).length,0);
+});

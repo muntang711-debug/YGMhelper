@@ -1,4 +1,4 @@
-import { civilDate, kstToday, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker } from "./common.js";
+import { civilDate, kstToday, defaultDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, reloadKeepingView, takeKeptView } from "./common.js";
 import { mountTabPill } from "./tab-pill.js";
 
 (() => {
@@ -11,13 +11,13 @@ import { mountTabPill } from "./tab-pill.js";
     mobileView: "meal",
     timetableMode: "student",
     teacherId: "",
-    date: kstToday(),
+    date: defaultDate(),
     grade: /^[1-3]$/.test(storage.getItem("ygmhelper-grade") || "") ? storage.getItem("ygmhelper-grade") : "1",
     className: /^\d{1,2}$/.test(storage.getItem("ygmhelper-class") || "") ? storage.getItem("ygmhelper-class") : "1",
     theme: null,
-    calendarMonth: civilDate(kstToday().getUTCFullYear(), kstToday().getUTCMonth(), 1),
+    calendarMonth: civilDate(defaultDate().getUTCFullYear(), defaultDate().getUTCMonth(), 1),
     calendarOpen: false,
-    calendarDraftDate: kstToday()
+    calendarDraftDate: defaultDate()
   };
 
   const MEAL_RATING_OPTIONS = [
@@ -56,23 +56,6 @@ import { mountTabPill } from "./tab-pill.js";
 
   function formatDateParam(date) {
     return [date.getUTCFullYear(), pad(date.getUTCMonth() + 1), pad(date.getUTCDate())].join("");
-  }
-
-  function schoolYear(date) {
-    if (date instanceof Date) {
-      const year = date.getUTCFullYear();
-      return date.getUTCMonth() >= 2 ? year : year - 1;
-    }
-
-    const value = String(date);
-    const year = Number(value.slice(0, 4));
-    const month = Number(value.slice(4, 6));
-
-    if (!Number.isFinite(year) || !Number.isFinite(month)) {
-      throw new Error("날짜를 학사연도로 변환할 수 없어요.");
-    }
-
-    return month >= 3 ? year : year - 1;
   }
 
   function formatDateLabel(date) {
@@ -131,17 +114,18 @@ import { mountTabPill } from "./tab-pill.js";
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
-  function applyTheme(theme, persist = false) {
+  function applyTheme(theme) {
     state.theme = theme;
     els.root.dataset.theme = theme;
-    if (persist) storage.setItem("ygmhelper-theme", theme);
   }
 
   function initTheme() {
     applyTheme(resolveInitialTheme());
 
+    // The new theme is saved and the page reloads into it, on the same date, tab and timetable mode.
     els.themeToggle.addEventListener("click", () => {
-      applyTheme(state.theme === "dark" ? "light" : "dark", true);
+      storage.setItem("ygmhelper-theme", state.theme === "dark" ? "light" : "dark");
+      reloadKeepingView({date: formatDateParam(state.date), mobileView: state.mobileView, timetableMode: state.timetableMode, teacherId: state.teacherId});
     });
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -181,7 +165,7 @@ import { mountTabPill } from "./tab-pill.js";
     const label = els.dateControl.querySelector(".date-trigger span");
     if (label) label.textContent = formatDateLabel(state.date);
     const today = document.getElementById("date-today");
-    if (today) today.disabled = isSameDate(state.date, kstToday());
+    if (today) today.disabled = isSameDate(state.date, defaultDate());
     const prev = document.getElementById("date-prev"), next = document.getElementById("date-next");
     if (prev) prev.disabled = !stepSchoolDay(state.date, -1);
     if (next) next.disabled = !stepSchoolDay(state.date, 1);
@@ -212,14 +196,6 @@ import { mountTabPill } from "./tab-pill.js";
 
   function startOfMonth(date) {
     return civilDate(date.getUTCFullYear(), date.getUTCMonth(), 1);
-  }
-
-  function dateKey(date) {
-    return [
-      date.getUTCFullYear(),
-      pad(date.getUTCMonth() + 1),
-      pad(date.getUTCDate())
-    ].join("-");
   }
 
   function getSelectableDateRange(now = kstToday()) {
@@ -428,7 +404,7 @@ import { mountTabPill } from "./tab-pill.js";
       if (state.calendarOpen) closeDatePicker();
       else openDatePicker();
     });
-    document.getElementById("date-today")?.addEventListener("click", () => goToDate(kstToday()));
+    document.getElementById("date-today")?.addEventListener("click", () => goToDate(defaultDate()));
     document.getElementById("date-prev")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, -1)));
     document.getElementById("date-next")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, 1)));
   }
@@ -606,99 +582,23 @@ import { mountTabPill } from "./tab-pill.js";
 
   function removeAllergenModalNow(modal = document.querySelector(".allergen-modal")) {
     if (!modal) return;
-    if (modal) {
-      const origin = modal._allergenOriginElement;
-      if (origin) {
-        origin.hidden = false;
-        origin.style.visibility = modal._allergenOriginVisibility || "";
-      }
-      modal.remove();
-      els.body.querySelector("#app").inert = Boolean(modal._previousInert);
-      if (modal._returnFocus?.isConnected) modal._returnFocus.focus();
-    }
+    modal.remove();
+    els.body.querySelector("#app").inert = Boolean(modal._previousInert);
+    if (modal._returnFocus?.isConnected) modal._returnFocus.focus();
     document.body.classList.remove("modal-open");
   }
 
+  // The dialog pops up in the middle of the screen (style.css dialog-pop) and shrinks away on close.
+  // The badge that opened it stays where it is.
   function closeAllergenModal() {
     const modal = document.querySelector(".allergen-modal");
     if (!modal || modal.classList.contains("is-closing")) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { removeAllergenModalNow(modal); return; }
-
-    const dialog = modal.querySelector(".allergen-dialog");
-    const backdrop = modal.querySelector(".allergen-backdrop");
-    const origin = modal._allergenOriginElement;
-    const sourceRect = modal._allergenSourceRect;
-
-    if (!dialog || !sourceRect || !origin) {
-      removeAllergenModalNow(modal);
-      return;
-    }
-
     modal.classList.add("is-closing");
-    dialog.classList.add("is-closing");
-    backdrop?.classList.add("is-closing");
-
-    requestAnimationFrame(() => {
-      dialog.style.setProperty("--modal-shift-x", modal._allergenShiftX);
-      dialog.style.setProperty("--modal-shift-y", modal._allergenShiftY);
-      dialog.style.setProperty("--modal-scale-x", modal._allergenScaleX);
-      dialog.style.setProperty("--modal-scale-y", modal._allergenScaleY);
-    });
-
-    // Matches the 240ms dialog-contract animation in style.css.
-    window.setTimeout(() => removeAllergenModalNow(modal), 260);
-  }
-
-  function prepareAllergenMorph(modal, originElement, targetElement) {
-    const dialog = modal.querySelector(".allergen-dialog");
-    if (!dialog || !originElement) return;
-
-    const sourceRect = originElement.getBoundingClientRect();
-    const dialogRect = dialog.getBoundingClientRect();
-
-    if (!sourceRect.width || !sourceRect.height || !dialogRect.width || !dialogRect.height) return;
-
-    const sourceCenterX = sourceRect.left + sourceRect.width / 2;
-    const sourceCenterY = sourceRect.top + sourceRect.height / 2;
-    const dialogCenterX = dialogRect.left + dialogRect.width / 2;
-    const dialogCenterY = dialogRect.top + dialogRect.height / 2;
-
-    const shiftX = sourceCenterX - dialogCenterX;
-    const shiftY = sourceCenterY - dialogCenterY;
-    const scaleX = sourceRect.width / dialogRect.width;
-    const scaleY = sourceRect.height / dialogRect.height;
-
-    modal._allergenOriginElement = originElement;
-    modal._allergenOriginVisibility = originElement.style.visibility;
-    modal._allergenSourceRect = sourceRect;
-    modal._allergenShiftX = `${shiftX}px`;
-    modal._allergenShiftY = `${shiftY}px`;
-    modal._allergenScaleX = String(scaleX);
-    modal._allergenScaleY = String(scaleY);
-
-    dialog.style.setProperty("--modal-shift-x", modal._allergenShiftX);
-    dialog.style.setProperty("--modal-shift-y", modal._allergenShiftY);
-    dialog.style.setProperty("--modal-scale-x", modal._allergenScaleX);
-    dialog.style.setProperty("--modal-scale-y", modal._allergenScaleY);
-    dialog.style.setProperty("--modal-start-radius", getComputedStyle(originElement).borderRadius);
-
-    if (targetElement) {
-      const targetRect = targetElement.getBoundingClientRect();
-      const targetCenterX = targetRect.left + targetRect.width / 2;
-      const targetCenterY = targetRect.top + targetRect.height / 2;
-      targetElement.style.setProperty("--trigger-text-x", `${sourceCenterX - targetCenterX}px`);
-      targetElement.style.setProperty("--trigger-text-y", `${sourceCenterY - targetCenterY}px`);
-      targetElement.style.setProperty(
-        "--trigger-text-scale",
-        String(Math.min(1.2, Math.max(.65, sourceRect.height / Math.max(targetRect.height, 1))))
-      );
-      targetElement.classList.add("allergen-trigger-target");
-    }
-
-    originElement.style.visibility = "hidden";
-    requestAnimationFrame(() => {
-      dialog.classList.add("is-opening");
-    });
+    modal.querySelector(".allergen-dialog")?.classList.add("is-closing");
+    modal.querySelector(".allergen-backdrop")?.classList.add("is-closing");
+    // Matches the 200ms dialog-pop-out animation in style.css.
+    window.setTimeout(() => removeAllergenModalNow(modal), 220);
   }
 
   function activateAllergenModal(modal, originElement) {
@@ -751,8 +651,6 @@ import { mountTabPill } from "./tab-pill.js";
     document.body.appendChild(modal);
     document.body.classList.add("modal-open");
 
-    const target = modal.querySelector(".allergen-number");
-    prepareAllergenMorph(modal, originElement, target);
     activateAllergenModal(modal, originElement);
   }
 
@@ -789,8 +687,6 @@ import { mountTabPill } from "./tab-pill.js";
     document.body.appendChild(modal);
     document.body.classList.add("modal-open");
 
-    const target = modal.querySelector("#allergen-title");
-    prepareAllergenMorph(modal, originElement, target);
     activateAllergenModal(modal, originElement);
   }
 
@@ -1161,6 +1057,12 @@ import { mountTabPill } from "./tab-pill.js";
 
   function init() {
     initTheme();
+    // After a theme reload, come back to the date the visitor was on.
+    const kept = takeKeptView();
+    if (/^\d{8}$/.test(kept?.date || "")) {
+      const date = civilDate(Number(kept.date.slice(0, 4)), Number(kept.date.slice(4, 6)) - 1, Number(kept.date.slice(6, 8)));
+      if (isDateSelectable(date)) { state.date = date; state.calendarDraftDate = date; state.calendarMonth = startOfMonth(date); }
+    }
     renderDateControl();
     document.querySelectorAll(".data-refresh").forEach(refresh => refresh.addEventListener("click", async event => {
       const button = event.currentTarget;
@@ -1267,14 +1169,16 @@ import { mountTabPill } from "./tab-pill.js";
       }
     });
 
-    let lastToday = formatDateParam(kstToday());
+    // When the day changes while the page is open, follow it if the visitor was still on the default date.
+    let lastToday = formatDateParam(kstToday()), lastDefault = formatDateParam(defaultDate());
     function resume() {
       if (document.visibilityState === "hidden") return;
       const today = kstToday(), todayKey = formatDateParam(today);
       const changed = todayKey !== lastToday;
       if (changed) {
-        if (formatDateParam(state.date) === lastToday || !isDateSelectable(state.date)) state.date = today;
+        if (formatDateParam(state.date) === lastDefault || !isDateSelectable(state.date)) state.date = defaultDate(today);
         lastToday = todayKey;
+        lastDefault = formatDateParam(defaultDate(today));
         closeFloatingMenus(); syncDateControl();
       }
       if (changed || Date.now() - lastRefreshAt > 30000) refreshData({force: true});
@@ -1282,6 +1186,17 @@ import { mountTabPill } from "./tab-pill.js";
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", resume);
     window.setInterval(() => { if (lastToday !== formatDateParam(kstToday())) resume(); }, 60000);
+
+    // After a theme reload, come back to the tab and timetable mode the visitor was on.
+    if (kept?.mobileView === "timetable" && window.innerWidth <= 760) document.querySelector('.nav-item[data-view="timetable"]')?.click();
+    if (kept?.timetableMode === "teacher") {
+      // The teacher button turns on only once membership says the visitor is a verified student.
+      window.addEventListener("membership-state", event => {
+        if (!event.detail.studentVerified) return;
+        state.teacherId = String(kept.teacherId || "");
+        document.querySelector('[data-timetable-mode="teacher"]')?.click();
+      }, {once: true});
+    }
     refreshData();
   }
 

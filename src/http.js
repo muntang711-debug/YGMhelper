@@ -17,7 +17,7 @@ export class HttpError extends Error {
 }
 
 export async function readBounded(message, maxBytes, {timeoutMs = 10000, request = false} = {}) {
-  const tooLarge = () => new HttpError("BODY_TOO_LARGE", request ? "요청 본문이 너무 큽니다." : "외부 응답이 허용 크기를 초과했습니다.", request ? 413 : 502);
+  const tooLarge = () => new HttpError("BODY_TOO_LARGE", request ? "요청 본문이 너무 커요." : "외부 응답이 허용 크기를 초과했어요.", request ? 413 : 502);
   if (Number(message.headers.get("Content-Length")) > maxBytes) {
     void message.body?.cancel().catch(() => {});
     throw tooLarge();
@@ -27,7 +27,7 @@ export async function readBounded(message, maxBytes, {timeoutMs = 10000, request
   let timer;
   try {
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new HttpError("READ_TIMEOUT", "응답 대기 시간이 초과되었습니다. 다시 시도해 주세요.", request ? 408 : 504)), timeoutMs);
+      timer = setTimeout(() => reject(new HttpError("READ_TIMEOUT", "응답 대기 시간이 초과됐어요. 다시 시도해 주세요.", request ? 408 : 504)), timeoutMs);
     });
     // Preallocate the byte budget so tiny chunks cannot grow an unbounded chunk list.
     const output = new Uint8Array(maxBytes);

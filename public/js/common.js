@@ -25,9 +25,22 @@ export function validDate(value) {
     dateParam(civilDate(year, month - 1, day)) === value;
 }
 
-export function selectableRange(today = kstToday()) {
+// Comcigan treats the coming week as "this week" from Saturday, so on weekends the site does too:
+// Saturday and Sunday count from the next Monday. Weekdays count from this week's Monday.
+export function baseMonday(today = kstToday()) {
   const weekday = today.getUTCDay();
-  const monday = new Date(today.getTime() - (weekday === 0 ? 6 : weekday - 1) * DAY_MS);
+  const offset = weekday === 6 ? 2 : weekday === 0 ? 1 : 1 - weekday;
+  return new Date(today.getTime() + offset * DAY_MS);
+}
+
+// The date the page opens on: today on weekdays, the next Monday on weekends.
+export function defaultDate(today = kstToday()) {
+  const weekday = today.getUTCDay();
+  return weekday === 0 || weekday === 6 ? baseMonday(today) : today;
+}
+
+export function selectableRange(today = kstToday()) {
+  const monday = baseMonday(today);
   return {minDate: monday, maxDate: new Date(monday.getTime() + 13 * DAY_MS)};
 }
 
@@ -74,4 +87,32 @@ export function createRequestTracker() {
     },
     cancel(channel) { channels.get(channel)?.controller.abort(); channels.delete(channel); }
   };
+}
+
+// A theme change reloads the page. These carry what the visitor was looking at across that one reload:
+// form fields (never passwords) plus whatever the page adds, kept for a few seconds in this tab only.
+const KEPT_VIEW = "ygmhelper-kept-view";
+export function reloadKeepingView(extra = {}) {
+  const fields = [];
+  for (const el of document.querySelectorAll("input[name], textarea[name], select[name]")) {
+    if (["password", "hidden", "file", "submit", "button"].includes(el.type)) continue;
+    if (el.type === "radio") { if (el.checked) fields.push([el.name, el.value, "radio"]); continue; }
+    fields.push(el.type === "checkbox" ? [el.name, el.checked, "check"] : [el.name, el.value, "text"]);
+  }
+  try { sessionStorage.setItem(KEPT_VIEW, JSON.stringify({path: location.pathname, at: Date.now(), fields, ...extra})); } catch {}
+  location.reload();
+}
+export function takeKeptView() {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(KEPT_VIEW) || "null"); sessionStorage.removeItem(KEPT_VIEW); } catch {}
+  if (!kept || kept.path !== location.pathname || Date.now() - kept.at > 15000) return null;
+  for (const [name, value, kind] of kept.fields || []) {
+    const el = kind === "radio"
+      ? document.querySelector(`[name="${CSS.escape(name)}"][value="${CSS.escape(value)}"]`)
+      : document.querySelector(`[name="${CSS.escape(name)}"]`);
+    if (!el) continue;
+    if (kind === "text") el.value = value; else el.checked = kind === "radio" ? true : value;
+    el.dispatchEvent(new Event(kind === "text" ? "input" : "change", {bubbles: true}));
+  }
+  return kept;
 }

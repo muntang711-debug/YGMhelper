@@ -1,7 +1,7 @@
 import {authHandler, memberSession, sessionCsrfValid, memberRatingKey, isVerifiedStudent} from "./auth.js";
 import {adminHandler} from "./admin.js";
 import {readTeacherNames, teacherDisplayName} from "./teacher-names.js";
-import { validDate, dateParam, kstToday } from "../public/js/common.js";
+import { validDate, dateParam, kstToday, baseMonday } from "../public/js/common.js";
 import { HttpError, readBounded, SECURITY_HEADERS } from "./http.js";
 import { decodeComciganPage, comciganTransport, comciganFieldKeys, decodeComciganPayload, decodeComciganText } from "./comcigan.js";
 
@@ -62,8 +62,8 @@ function readNeisResult(payload, serviceKey) {
     const keys = payload && typeof payload === "object" ? Object.keys(payload) : [];
     throw new NeisError(
       keys.length
-        ? `NEIS 응답 형식을 확인할 수 없습니다. (${keys.join(", ")})`
-        : "NEIS에서 예상하지 못한 응답을 반환했습니다.",
+        ? `NEIS 응답 형식을 확인할 수 없어요. (${keys.join(", ")})`
+        : "NEIS에서 예상하지 못한 응답을 반환했어요.",
       "INVALID_RESPONSE",
       502
     );
@@ -86,7 +86,7 @@ function readNeisResult(payload, serviceKey) {
 
 async function neisRequest(path, params, apiKey) {
   if (!apiKey) {
-    throw new NeisError("NEIS 인증키가 설정되지 않았습니다.", "INVALID_KEY", 500);
+    throw new NeisError("NEIS 인증키가 설정되지 않았어요.", "INVALID_KEY", 500);
   }
 
   const url = new URL(NEIS_BASE + "/" + path);
@@ -169,8 +169,8 @@ async function neisFetchOnce(url, path) {
       }
     });
   } catch (error) {
-    if (["TimeoutError", "AbortError"].includes(error?.name)) throw new NeisError("NEIS 응답 대기 시간이 초과되었습니다.", "UPSTREAM_TIMEOUT", 504);
-    throw new NeisError("NEIS 서버에 연결하지 못했습니다.", "NETWORK_ERROR", 502);
+    if (["TimeoutError", "AbortError"].includes(error?.name)) throw new NeisError("NEIS 응답 대기 시간이 초과됐어요.", "UPSTREAM_TIMEOUT", 504);
+    throw new NeisError("NEIS 서버에 연결하지 못했어요.", "NETWORK_ERROR", 502);
   }
 
   // The fetch signal also aborts a body that arrives too slowly, so map read failures the same way.
@@ -178,12 +178,12 @@ async function neisFetchOnce(url, path) {
   try {
     bytes = await readBounded(response, 1024 * 1024, {timeoutMs: NEIS_ATTEMPT_TIMEOUT_MS});
   } catch (error) {
-    if (["TimeoutError", "AbortError"].includes(error?.name) || error?.code === "READ_TIMEOUT") throw new NeisError("NEIS 응답 대기 시간이 초과되었습니다.", "UPSTREAM_TIMEOUT", 504);
-    if (error?.code === "BODY_TOO_LARGE") throw new NeisError("NEIS 응답이 허용 크기를 초과했습니다.", "INVALID_RESPONSE", 502);
-    throw new NeisError("NEIS 응답을 끝까지 받지 못했습니다.", "NETWORK_ERROR", 502);
+    if (["TimeoutError", "AbortError"].includes(error?.name) || error?.code === "READ_TIMEOUT") throw new NeisError("NEIS 응답 대기 시간이 초과됐어요.", "UPSTREAM_TIMEOUT", 504);
+    if (error?.code === "BODY_TOO_LARGE") throw new NeisError("NEIS 응답이 허용 크기를 초과했어요.", "INVALID_RESPONSE", 502);
+    throw new NeisError("NEIS 응답을 끝까지 받지 못했어요.", "NETWORK_ERROR", 502);
   }
   try { payload = JSON.parse(new TextDecoder().decode(bytes)); }
-  catch { throw new NeisError("NEIS 응답 형식을 확인하지 못했습니다.", "INVALID_RESPONSE", 502); }
+  catch { throw new NeisError("NEIS 응답 형식을 확인하지 못했어요.", "INVALID_RESPONSE", 502); }
 
   if (!response.ok) {
     throw new NeisError(
@@ -196,20 +196,20 @@ async function neisFetchOnce(url, path) {
   const result = readNeisResult(payload, path);
 
   if (result?.CODE === "ERROR-290") {
-    throw new NeisError("NEIS 인증키가 유효하지 않습니다.", "INVALID_KEY", 502);
+    throw new NeisError("NEIS 인증키가 유효하지 않아요.", "INVALID_KEY", 502);
   }
 
   if (result?.CODE === "ERROR-300") {
-    throw new NeisError("NEIS 요청값이 누락되었습니다.", "BAD_REQUEST", 400);
+    throw new NeisError("NEIS 요청값이 누락됐어요.", "BAD_REQUEST", 400);
   }
 
   if (result?.CODE === "ERROR-337") {
-    throw new NeisError("NEIS 일일 호출 한도를 초과했습니다.", "RATE_LIMIT", 429);
+    throw new NeisError("NEIS 일일 호출 한도를 초과했어요.", "RATE_LIMIT", 429);
   }
 
   if (result?.CODE && result.CODE.startsWith("ERROR-")) {
     throw new NeisError(
-      "NEIS에서 요청을 처리하지 못했습니다.",
+      "NEIS에서 요청을 처리하지 못했어요.",
       result.CODE,
       502
     );
@@ -274,12 +274,12 @@ async function fetchComciganText(url, { eucKr = false, cacheTtl = COMCIGAN_CACHE
   try {
     response = await fetch(url, fetchOptions);
   } catch (error) {
-    if (["TimeoutError", "AbortError"].includes(error?.name)) throw new HttpError("COMCIGAN_TIMEOUT", "컴시간 응답 대기 시간이 초과되었습니다.", 504);
-    throw new HttpError("COMCIGAN_ERROR", "컴시간 서버에 연결하지 못했습니다.");
+    if (["TimeoutError", "AbortError"].includes(error?.name)) throw new HttpError("COMCIGAN_TIMEOUT", "컴시간 응답 대기 시간이 초과됐어요.", 504);
+    throw new HttpError("COMCIGAN_ERROR", "컴시간 서버에 연결하지 못했어요.");
   }
 
   if (!response.ok) {
-    throw new HttpError("COMCIGAN_HTTP_ERROR", "컴시간 서버 응답을 확인하지 못했습니다.");
+    throw new HttpError("COMCIGAN_HTTP_ERROR", "컴시간 서버 응답을 확인하지 못했어요.");
   }
 
   const bytes = await readBounded(response, 4 * 1024 * 1024);
@@ -301,7 +301,7 @@ async function getComciganCodes(refresh = false) {
   const fields = comciganFieldKeys(html);
 
   if (!routeMatch || !fields.code0 || !fields.teacherKey || !fields.subjectKey || !fields.updateKey || !fields.changedKey || !fields.originalKey) {
-    throw new HttpError("COMCIGAN_ERROR", "컴시간 데이터 형식을 확인하지 못했습니다.");
+    throw new HttpError("COMCIGAN_ERROR", "컴시간 데이터 형식을 확인하지 못했어요.");
   }
 
   if (refresh) comciganSchoolCache = null;
@@ -336,7 +336,7 @@ async function resolveComciganSchool(codes) {
   try {
     payload = JSON.parse(cleaned);
   } catch (error) {
-    throw new HttpError("COMCIGAN_ERROR", "컴시간 학교 검색 응답을 해석하지 못했습니다.");
+    throw new HttpError("COMCIGAN_ERROR", "컴시간 학교 검색 응답을 해석하지 못했어요.");
   }
 
   const schools = Array.isArray(payload?.학교검색) ? payload.학교검색.map(row=>Array.isArray(row)?row.map((value,i)=>i?decodeComciganText(value,codes.textKey):value):row) : [];
@@ -349,7 +349,7 @@ async function resolveComciganSchool(codes) {
   const resolvedCode = match?.[codeIndex];
 
   if (!match || !Number.isInteger(Number(resolvedCode)) || Number(resolvedCode) <= 0) {
-    throw new HttpError("COMCIGAN_ERROR", "컴시간에 용곡중학교 시간표가 등록되어 있지 않거나 학교를 찾지 못했습니다.");
+    throw new HttpError("COMCIGAN_ERROR", "컴시간에 용곡중학교 시간표가 등록되어 있지 않거나 학교를 찾지 못했어요.");
   }
 
   comciganSchoolCache = {
@@ -376,39 +376,14 @@ function utcDayValue(parts) {
   return Date.UTC(parts.year, parts.month - 1, parts.day);
 }
 
-function currentKstParts() {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit"
-    }).formatToParts(new Date())
-      .filter((part) => part.type !== "literal")
-      .map((part) => [part.type, part.value])
-  );
-
-  return {
-    year: Number(parts.year),
-    month: Number(parts.month),
-    day: Number(parts.day)
-  };
-}
-
 function weekdayOf(parts) {
   return new Date(utcDayValue(parts)).getUTCDay();
 }
 
 function comciganWeekForDate(date) {
+  // Week 0 is the week Comcigan calls current: from Saturday that is already the coming week.
   const target = dateParts(date);
-  const today = currentKstParts();
-  const todayWeekday = weekdayOf(today);
-  const monday = {
-    year: today.year,
-    month: today.month,
-    day: today.day
-  };
-  const mondayValue = utcDayValue(monday) - (todayWeekday === 0 ? 6 : todayWeekday - 1) * 86400000;
+  const mondayValue = baseMonday(kstToday()).getTime();
   const diffDays = Math.round((utcDayValue(target) - mondayValue) / 86400000);
 
   if (diffDays < 0 || diffDays > 13) return null;
@@ -520,7 +495,7 @@ async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, s
   try {
     response = JSON.parse(cleanComciganJson(await decodeComciganPayload(upstream, codes.encryptionKey)));
   } catch (error) {
-    throw new HttpError("COMCIGAN_ERROR", "컴시간 시간표 응답을 해석하지 못했습니다.");
+    throw new HttpError("COMCIGAN_ERROR", "컴시간 시간표 응답을 해석하지 못했어요.");
   }
 
   const decodeNames=value=>Array.isArray(value)?value.map(text=>decodeComciganText(text,codes.textKey)):value;
@@ -535,7 +510,7 @@ async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, s
       !Array.isArray(subjects) || !subjects.length || subjects.length > 1000 ||
       !Array.isArray(dailyTimetable) || !Array.isArray(originalTimetable) ||
       dailyTimetable.length > 4 || originalTimetable.length > 4) {
-    throw new HttpError("COMCIGAN_ERROR", "컴시간 시간표 데이터가 예상한 형식이 아닙니다.");
+    throw new HttpError("COMCIGAN_ERROR", "컴시간 시간표 데이터가 예상한 형식이 아니에요.");
   }
 
   return {
@@ -556,7 +531,7 @@ function classNumbersFromComcigan(data, grade) {
   let count = asPositiveNumber(data.response?.학급수?.[gradeNumber]);
   const virtualCount = asPositiveNumber(data.response?.가상학급수?.[gradeNumber]);
 
-  if (count > 99 || virtualCount > 99) throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 학급 정보를 확인하지 못했습니다.");
+  if (count > 99 || virtualCount > 99) throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 학급 정보를 확인하지 못했어요.");
 
   if (count > 0) {
     count = Math.max(0, count - virtualCount);
@@ -565,7 +540,7 @@ function classNumbersFromComcigan(data, grade) {
 
   const gradeData = data.dailyTimetable?.[gradeNumber] || data.originalTimetable?.[gradeNumber];
   if (!Array.isArray(gradeData)) return [];
-  if (gradeData.length > 100) throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 학급 정보를 확인하지 못했습니다.");
+  if (gradeData.length > 100) throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 학급 정보를 확인하지 못했어요.");
 
   return Array.from({ length: Math.max(0, gradeData.length - 1) }, (_, index) => index + 1);
 }
@@ -575,11 +550,11 @@ async function handleClasses(url, env) {
   const grade = url.searchParams.get("grade") || "";
 
   if (!validDate(date)) {
-    return json({ ok: false, error: "날짜 형식이 올바르지 않습니다." }, 400);
+    return json({ ok: false, error: "날짜 형식이 올바르지 않아요." }, 400);
   }
 
   if (!/^[1-3]$/.test(grade)) {
-    return json({ ok: false, error: "학년 값이 올바르지 않습니다." }, 400);
+    return json({ ok: false, error: "학년 값이 올바르지 않아요." }, 400);
   }
 
   const requestedWeek = comciganWeekForDate(date);
@@ -591,7 +566,7 @@ async function handleClasses(url, env) {
       classes: [],
       source: "comcigan",
       available: false,
-      message: "컴시간에서는 현재 주와 다음 주까지만 조회할 수 있습니다."
+      message: "컴시간에서는 현재 주와 다음 주까지만 조회할 수 있어요."
     }, 200, {
       "Cache-Control": "no-store"
     });
@@ -685,15 +660,15 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
   const className = url.searchParams.get("class") || "";
 
   if (!validDate(date)) {
-    return json({ ok: false, error: "날짜 형식이 올바르지 않습니다." }, 400);
+    return json({ ok: false, error: "날짜 형식이 올바르지 않아요." }, 400);
   }
 
   if (!/^[1-3]$/.test(grade)) {
-    return json({ ok: false, error: "학년 값이 올바르지 않습니다." }, 400);
+    return json({ ok: false, error: "학년 값이 올바르지 않아요." }, 400);
   }
 
   if (!/^\d{1,2}$/.test(className) || Number(className) < 1 || Number(className) > 99) {
-    return json({ ok: false, error: "반 값이 올바르지 않습니다." }, 400);
+    return json({ ok: false, error: "반 값이 올바르지 않아요." }, 400);
   }
 
   const weekNum = comciganWeekForDate(date);
@@ -707,7 +682,7 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
       items: [],
       source: "comcigan",
       available: false,
-      message: "컴시간에서는 현재 주와 다음 주까지만 조회할 수 있습니다."
+      message: "컴시간에서는 현재 주와 다음 주까지만 조회할 수 있어요."
     }, 200, {
       "Cache-Control": "no-store"
     });
@@ -723,7 +698,7 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
       items: [],
       source: "comcigan",
       available: false,
-      message: "주말에는 시간표가 없습니다."
+      message: "주말에는 시간표가 없어요."
     }, 200, {
       "Cache-Control": "no-store"
     });
@@ -747,7 +722,7 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
       source: "comcigan",
       available: false,
       invalidClass: true,
-      message: "선택한 반의 시간표가 없습니다.",
+      message: "선택한 반의 시간표가 없어요.",
       updatedAt: data.response[data.codes.updateKey] || ""
     }, 200, {
       "Cache-Control": "no-store"
@@ -762,7 +737,7 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
 
   for (const day of [originalDayData, dayData]) {
     if (day && (!Array.isArray(day) || !Number.isInteger(Number(day[0])) || Number(day[0]) < 0 || Number(day[0]) > 16 || day.length > 17)) {
-      throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 교시 정보를 확인하지 못했습니다.");
+      throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 교시 정보를 확인하지 못했어요.");
     }
   }
 
@@ -812,18 +787,18 @@ async function handleTeacherTimetable(url, env) {
   const requested=url.searchParams.get('teacher')||'';
   if(week===null||!validDate(date)||!/^\d{0,3}$/.test(requested))return json({ok:false,error:'조회 날짜와 선생님을 확인해 주세요.'},400);
   const data=await fetchComciganWeek(week,env,url.searchParams.get('fresh')==='1');
-  if(data.school.code!==40807)throw new HttpError('COMCIGAN_ERROR','학교 코드를 확인하지 못했습니다.');
+  if(data.school.code!==40807)throw new HttpError('COMCIGAN_ERROR','학교 코드를 확인하지 못했어요.');
   const names=readTeacherNames(env.TEACHER_NAME_MAP,date,40807);
   const teachers=data.teachers.flatMap((name,id)=>id&&name?[{id:String(id),name:teacherDisplayName(name,id,names)}]:[]);
   const selected=requested||teachers[0]?.id;
-  if(!teachers.some(t=>t.id===selected))return json({ok:false,error:'선생님을 찾을 수 없습니다.'},400);
+  if(!teachers.some(t=>t.id===selected))return json({ok:false,error:'선생님을 찾을 수 없어요.'},400);
   const monday=new Date(utcDayValue(dateParts(date))),weekday=monday.getUTCDay();monday.setUTCDate(monday.getUTCDate()-(weekday===0?6:weekday-1));
   const days=Array.from({length:5},(_,i)=>{const d=new Date(monday);d.setUTCDate(d.getUTCDate()+i);return {date:dateParam(d),items:[]};});
   for(let day=1;day<=5;day++){
     const periods=new Map();
     for(let grade=1;grade<=3;grade++)for(const classNumber of classNumbersFromComcigan(data,String(grade))){
       const daily=data.dailyTimetable?.[grade]?.[classNumber]?.[day],original=data.originalTimetable?.[grade]?.[classNumber]?.[day];
-      if(daily&&(!Array.isArray(daily)||!Number.isInteger(Number(daily[0]))||Number(daily[0])<0||Number(daily[0])>16||daily.length>17))throw new HttpError('COMCIGAN_INVALID_RESPONSE','교사 시간표 형식을 확인하지 못했습니다.');
+      if(daily&&(!Array.isArray(daily)||!Number.isInteger(Number(daily[0]))||Number(daily[0])<0||Number(daily[0])>16||daily.length>17))throw new HttpError('COMCIGAN_INVALID_RESPONSE','교사 시간표 형식을 확인하지 못했어요.');
       for(let period=1;period<=Number(daily?.[0]||0);period++){
         const lesson=decodeComciganLesson(daily[period],data.subjects,data.teachers);if(String(lesson.teacherId)!==selected||!lesson.subject)continue;
         if(!periods.has(period))periods.set(period,{period,subjects:new Set(),classes:new Set(),locations:new Set(),changed:false});
@@ -841,7 +816,7 @@ async function handleMeal(url, env) {
   const date = url.searchParams.get("date") || "";
 
   if (!validDate(date)) {
-    return json({ ok: false, error: "날짜 형식이 올바르지 않습니다." }, 400);
+    return json({ ok: false, error: "날짜 형식이 올바르지 않아요." }, 400);
   }
 
   const payload = await neisRequest("mealServiceDietInfo", {
@@ -924,13 +899,13 @@ async function readMealRatingSummary(date, voterKey, env, session) {
 
 async function handleMealRating(request, url, env) {
   if (!env.DB) {
-    return json({ ok: false, error: "맛 평가 저장소가 아직 연결되지 않았습니다." }, 503);
+    return json({ ok: false, error: "맛 평가 저장소가 아직 연결되지 않았어요." }, 503);
   }
 
   if (request.method === "GET") {
     const date = url.searchParams.get("date") || "";
     if (!validMealRatingDate(date)) {
-      return json({ ok: false, error: "날짜 형식이 올바르지 않습니다." }, 400);
+      return json({ ok: false, error: "날짜 형식이 올바르지 않아요." }, 400);
     }
 
     const session = await memberSession(request, env);
@@ -940,45 +915,45 @@ async function handleMealRating(request, url, env) {
 
   if (request.method === "POST") {
     const session = await memberSession(request, env);
-    if (!session) return json({ok: false, error: "로그인 후 평가할 수 있습니다."}, 401);
+    if (!session) return json({ok: false, error: "로그인 후 평가할 수 있어요."}, 401);
     if (!sessionCsrfValid(request, session)) return json({ok: false, error: "페이지를 새로고침한 후 다시 평가해 주세요."}, 403);
-    if (!isVerifiedStudent(session)) return json({ok: false, error: "학생 인증 후 평가할 수 있습니다.", code: "STUDENT_VERIFICATION_REQUIRED"}, 403);
+    if (!isVerifiedStudent(session)) return json({ok: false, error: "학생 인증 후 평가할 수 있어요.", code: "STUDENT_VERIFICATION_REQUIRED"}, 403);
     const origin = request.headers.get("Origin");
-    if (origin && origin !== url.origin) return json({ok: false, error: "허용되지 않은 요청 출처입니다."}, 403);
+    if (origin && origin !== url.origin) return json({ok: false, error: "허용되지 않은 요청 출처예요."}, 403);
     if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return json({ok: false, error: "JSON 형식으로 요청해 주세요."}, 415);
     }
     if (!env.RATING_IP_LIMITER || !env.RATING_VOTER_LIMITER) {
-      throw new HttpError("RATE_LIMIT_UNAVAILABLE", "평가 요청을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.", 503);
+      throw new HttpError("RATE_LIMIT_UNAVAILABLE", "평가 요청을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.", 503);
     }
     const ip = request.headers.get("CF-Connecting-IP") || "local";
     const ipLimit = await env.RATING_IP_LIMITER.limit({key: `meal-rating:${ip}`});
-    if (!ipLimit.success) return json({ok: false, error: "평가 요청이 많습니다. 잠시 후 다시 시도해 주세요."}, 429, {"Retry-After": "60"});
+    if (!ipLimit.success) return json({ok: false, error: "평가 요청이 많아요. 잠시 후 다시 시도해 주세요."}, 429, {"Retry-After": "60"});
     const bytes = await readBounded(request, 2048, {request: true});
     let body;
     try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { body = null; }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return json({ ok: false, error: "평가 요청 형식이 올바르지 않습니다." }, 400);
+      return json({ ok: false, error: "평가 요청 형식이 올바르지 않아요." }, 400);
     }
 
     const date = typeof body.date === "string" ? body.date : "";
     const rating = body.rating;
 
     if (!validMealRatingDate(date)) {
-      return json({ ok: false, error: "날짜 형식이 올바르지 않습니다." }, 400);
+      return json({ ok: false, error: "날짜 형식이 올바르지 않아요." }, 400);
     }
     if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) {
-      return json({ ok: false, error: "평가 등급이 올바르지 않습니다." }, 400);
+      return json({ ok: false, error: "평가 등급이 올바르지 않아요." }, 400);
     }
 
-    if (date !== dateParam(kstToday())) return json({ok: false, error: "오늘 급식에만 평가를 등록할 수 있습니다."}, 403);
+    if (date !== dateParam(kstToday())) return json({ok: false, error: "오늘 급식에만 평가를 등록할 수 있어요."}, 403);
     const voterKey = memberRatingKey(session.id);
     const voterLimit = await env.RATING_VOTER_LIMITER.limit({key: `${date}:${voterKey}`});
-    if (!voterLimit.success) return json({ok: false, error: "평가를 너무 자주 바꾸고 있습니다. 잠시 후 다시 시도해 주세요."}, 429, {"Retry-After": "60"});
+    if (!voterLimit.success) return json({ok: false, error: "평가를 너무 자주 바꾸고 있어요. 잠시 후 다시 시도해 주세요."}, 429, {"Retry-After": "60"});
     const mealUrl = new URL(url);
     mealUrl.searchParams.set("date", date);
     const meal = await (await handleMeal(mealUrl, env)).json();
-    if (!meal.available) return json({ok: false, error: "급식이 등록된 날짜에만 평가할 수 있습니다."}, 422);
+    if (!meal.available) return json({ok: false, error: "급식이 등록된 날짜에만 평가할 수 있어요."}, 422);
 
     await env.DB.prepare(
       "INSERT INTO meal_ratings (date, voter_key, rating) VALUES (?, ?, ?) " +
@@ -988,7 +963,7 @@ async function handleMealRating(request, url, env) {
     return readMealRatingSummary(date, voterKey, env, session);
   }
 
-  return json({ ok: false, error: "지원하지 않는 요청 방식입니다." }, 405, {
+  return json({ ok: false, error: "지원하지 않는 요청 방식이에요." }, 405, {
     Allow: "GET, POST"
   });
 }
@@ -1018,16 +993,16 @@ export default {
         const paths = ["/api/meal", "/api/classes", "/api/timetable", "/api/meal-rating", "/api/teacher-timetable"];
         const allowed = rating ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"];
         if (!paths.includes(url.pathname)) {
-          response = json({ok: false, error: "API 경로를 찾을 수 없습니다."}, 404);
+          response = json({ok: false, error: "API 경로를 찾을 수 없어요."}, 404);
         } else if (!allowed.includes(request.method)) {
-          response = json({ok: false, error: "지원하지 않는 요청 방식입니다."}, 405, {Allow: allowed.join(", ")});
+          response = json({ok: false, error: "지원하지 않는 요청 방식이에요."}, 405, {Allow: allowed.join(", ")});
         } else {
           const effectiveRequest = request.method === "HEAD" ? new Request(request, {method: "GET"}) : request;
           if (rating) response = await handleMealRating(effectiveRequest, url, env);
           else if (url.pathname === "/api/meal") response = await handleMeal(url, env);
           else if (url.pathname === "/api/teacher-timetable") {
             const session=await memberSession(request,env);
-            response=!session?json({ok:false,error:'로그인 후 이용해 주세요.'},401):!isVerifiedStudent(session)?json({ok:false,error:'학생 인증 후 이용할 수 있습니다.'},403):await handleTeacherTimetable(url,env);
+            response=!session?json({ok:false,error:'로그인 후 이용해 주세요.'},401):!isVerifiedStudent(session)?json({ok:false,error:'학생 인증 후 이용할 수 있어요.'},403):await handleTeacherTimetable(url,env);
           }
           else {
             const session = await memberSession(request, env);
@@ -1045,7 +1020,7 @@ export default {
       const status = known ? error.status : 500;
       const upstream = url.pathname === "/api/meal-rating" ? "ratings" : url.pathname === "/api/meal" ? "neis" : "comcigan";
       console[status >= 500 ? "error" : "warn"](JSON.stringify({event: "api_error", requestId, path: url.pathname, upstream, status, code: known ? error.code : "INTERNAL_ERROR"}));
-      response = json({ok: false, error: known ? error.message : "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.", requestId}, status);
+      response = json({ok: false, error: known ? error.message : "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.", requestId}, status);
     }
     if (isApi) {
       console.log(JSON.stringify({event: "api_request", requestId, path: url.pathname, method: request.method, status: response.status, durationMs: Date.now() - started}));

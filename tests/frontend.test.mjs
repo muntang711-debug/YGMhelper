@@ -103,7 +103,7 @@ test('rating GET failure is visible and retry recovers',async t=>{
   assert.equal(document.querySelector('.rating-count').textContent,'0표');assert.equal(document.querySelector('.rating-retry').hidden,true);
 });
 test('rating POST failure preserves previous summary and shows recovery message',async t=>{
-  const {document}=await boot(t,(url,options)=>options.method==='POST'?Response.json({ok:false,error:'평가 요청이 많습니다.'},{status:429}):defaultResponse(url));
+  const {document}=await boot(t,(url,options)=>options.method==='POST'?Response.json({ok:false,error:'평가 요청이 많아요.'},{status:429}):defaultResponse(url));
   document.querySelector('.meal-rating-option').click();await flush();
   assert.equal(document.querySelector('.rating-count').textContent,'0표');assert.match(document.querySelector('.meal-rating-status').textContent,/요청이 많/);
   assert.equal(document.querySelector('.meal-rating-option').disabled,false);
@@ -163,7 +163,7 @@ test('weekly table renders five dates, changed lessons, safe text and selected d
 
 test('weekly timetable error offers one retry and restores the table',async t=>{
  let broken=true;
- const {document}=await boot(t,url=>url.startsWith('/api/timetable')&&broken?Response.json({ok:false,error:'컴시간 시간표 응답을 해석하지 못했습니다.'},{status:502}):defaultResponse(url));
+ const {document}=await boot(t,url=>url.startsWith('/api/timetable')&&broken?Response.json({ok:false,error:'컴시간 시간표 응답을 해석하지 못했어요.'},{status:502}):defaultResponse(url));
  assert.equal(document.querySelector('#weekly-timetable').textContent,'');
  assert.equal(document.querySelector('.weekly-section').hidden,true);
  assert.equal(document.querySelector('#timetable-status').textContent,'시간표를 불러오지 못했어요.다시 시도');
@@ -241,11 +241,12 @@ test('guest preview renders NEIS table geometry with obscured lower rows and ove
  assert.equal(document.querySelector('#weekly-timetable .weekly-table').textContent.includes('교사'),false);
 });
 
-test('weekend meal does not request or render rating controls',async t=>{
+test('on a Saturday the page opens on the next Monday and never asks for the weekend itself',async t=>{
  const {document,calls}=await boot(t,null,{today:'2026-11-07T03:00:00Z'});
- assert.equal(calls.filter(c=>c.url.startsWith('/api/meal?')).length,0);
- assert.equal(document.querySelector('.meal-rating-option'),null);
- assert(calls.some(c=>c.url.startsWith('/api/timetable')));
+ assert(document.querySelector('.date-trigger span').textContent.includes('11월 9일'));
+ assert(calls.some(c=>c.url==='/api/meal?date=20261109'));
+ assert(!calls.some(c=>/date=2026110[78]/.test(c.url)),'no request for Saturday or Sunday');
+ assert(calls.some(c=>c.url.startsWith('/api/timetable?date=20261109')));
 });
 
 test('lesson locations have a custom map-pin icon and accessible label',async t=>{

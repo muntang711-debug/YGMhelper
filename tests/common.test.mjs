@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {parseMealText, validDate, dateParam, kstToday, selectableRange, baseMonday, defaultDate, createSafeStorage, createRequestTracker} from '../public/js/common.js';
+import {parseMealText, validDate, dateParam, kstToday, selectableRange, baseMonday, timetableDate, createSafeStorage, createRequestTracker} from '../public/js/common.js';
 
 test('allergen grammar preserves menu numbers and non-allergen annotations',()=>{
   assert.deepEqual(parseMealText('비타민C100음료 (12)'),{label:'비타민C100음료',allergens:[12]});
@@ -36,14 +36,15 @@ test('selected date interval is exactly Monday through next Sunday',()=>{
   const range=selectableRange(kstToday(new Date('2026-10-29T12:00:00Z')));
   assert.equal(dateParam(range.minDate),'20261026');assert.equal(dateParam(range.maxDate),'20261108');
 });
-test('weekends count from the next Monday, as Comcigan does',()=>{
+test('weekends stay selectable as today while their timetable shows the next week, as Comcigan does',()=>{
   const at=iso=>kstToday(new Date(iso));
-  const cases=[['2026-12-04T03:00:00Z','20261130','20261204'],['2026-12-05T03:00:00Z','20261207','20261207'],['2026-12-06T03:00:00Z','20261207','20261207'],['2026-12-07T03:00:00Z','20261207','20261207']];
-  for(const [iso,monday,opens] of cases){
+  // [time, base Monday, timetable week for that day, first selectable date]
+  const cases=[['2026-12-04T03:00:00Z','20261130','20261204','20261130'],['2026-12-05T03:00:00Z','20261207','20261207','20261205'],['2026-12-06T03:00:00Z','20261207','20261207','20261206'],['2026-12-07T03:00:00Z','20261207','20261207','20261207']];
+  for(const [iso,monday,timetable,first] of cases){
     const day=at(iso);
     assert.equal(dateParam(baseMonday(day)),monday,iso+' base Monday');
-    assert.equal(dateParam(defaultDate(day)),opens,iso+' opening date');
-    assert.equal(dateParam(selectableRange(day).minDate),monday,iso+' range start');
+    assert.equal(dateParam(timetableDate(day)),timetable,iso+' timetable date');
+    assert.equal(dateParam(selectableRange(day).minDate),first,iso+' range start (today stays selectable)');
   }
   assert.equal(dateParam(selectableRange(at('2026-12-05T03:00:00Z')).maxDate),'20261220');
 });

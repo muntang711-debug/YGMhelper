@@ -1,4 +1,4 @@
-import { civilDate, kstToday, defaultDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, reloadKeepingView, takeKeptView } from "./common.js";
+import { civilDate, kstToday, timetableDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, reloadKeepingView, takeKeptView } from "./common.js";
 import { mountTabPill } from "./tab-pill.js";
 
 (() => {
@@ -11,21 +11,21 @@ import { mountTabPill } from "./tab-pill.js";
     mobileView: "meal",
     timetableMode: "student",
     teacherId: "",
-    date: defaultDate(),
+    date: kstToday(),
     grade: /^[1-3]$/.test(storage.getItem("ygmhelper-grade") || "") ? storage.getItem("ygmhelper-grade") : "1",
     className: /^\d{1,2}$/.test(storage.getItem("ygmhelper-class") || "") ? storage.getItem("ygmhelper-class") : "1",
     theme: null,
-    calendarMonth: civilDate(defaultDate().getUTCFullYear(), defaultDate().getUTCMonth(), 1),
+    calendarMonth: civilDate(kstToday().getUTCFullYear(), kstToday().getUTCMonth(), 1),
     calendarOpen: false,
-    calendarDraftDate: defaultDate()
+    calendarDraftDate: kstToday()
   };
 
   const MEAL_RATING_OPTIONS = [
-    { value: 5, label: "매우 맛있음", icon: '<path d="M6.5 9.5 8.5 7.5l2 2M13.5 9.5l2-2 2 2"/><path class="rating-mouth" d="M7.5 13h9a4.5 4.5 0 0 1-9 0Z"/>' },
-    { value: 4, label: "맛있음", icon: '<circle class="rating-eye" cx="8.5" cy="9" r="1"/><circle class="rating-eye" cx="15.5" cy="9" r="1"/><path d="M7.5 13.5c1.5 4 7.5 4 9 0"/>' },
-    { value: 3, label: "갈만함", icon: '<circle class="rating-eye" cx="8.5" cy="9" r="1"/><circle class="rating-eye" cx="15.5" cy="9" r="1"/><path d="M8 15h8"/>' },
-    { value: 2, label: "안 가도 됨", icon: '<path d="m6.5 8 4 2m3-2 4 2M8 16l8-2"/>' },
-    { value: 1, label: "가지 마", icon: '<path d="m7 7 3 3m0-3-3 3m7-3 3 3m0-3-3 3"/><path class="rating-mouth" d="M7.5 17a4.5 4.5 0 0 1 9 0Z"/>' }
+    { value: 5, label: "매우 맛있어요", icon: '<path d="M6.5 9.5 8.5 7.5l2 2M13.5 9.5l2-2 2 2"/><path class="rating-mouth" d="M7.5 13h9a4.5 4.5 0 0 1-9 0Z"/>' },
+    { value: 4, label: "맛있어요", icon: '<circle class="rating-eye" cx="8.5" cy="9" r="1"/><circle class="rating-eye" cx="15.5" cy="9" r="1"/><path d="M7.5 13.5c1.5 4 7.5 4 9 0"/>' },
+    { value: 3, label: "먹을 만해요", icon: '<circle class="rating-eye" cx="8.5" cy="9" r="1"/><circle class="rating-eye" cx="15.5" cy="9" r="1"/><path d="M8 15h8"/>' },
+    { value: 2, label: "안 가도 돼요", icon: '<path d="m6.5 8 4 2m3-2 4 2M8 16l8-2"/>' },
+    { value: 1, label: "가지 마세요", icon: '<path d="m7 7 3 3m0-3-3 3m7-3 3 3m0-3-3 3"/><path class="rating-mouth" d="M7.5 17a4.5 4.5 0 0 1 9 0Z"/>' }
   ];
 
   const els = {
@@ -165,7 +165,7 @@ import { mountTabPill } from "./tab-pill.js";
     const label = els.dateControl.querySelector(".date-trigger span");
     if (label) label.textContent = formatDateLabel(state.date);
     const today = document.getElementById("date-today");
-    if (today) today.disabled = isSameDate(state.date, defaultDate());
+    if (today) today.disabled = isSameDate(state.date, kstToday());
     const prev = document.getElementById("date-prev"), next = document.getElementById("date-next");
     if (prev) prev.disabled = !stepSchoolDay(state.date, -1);
     if (next) next.disabled = !stepSchoolDay(state.date, 1);
@@ -404,7 +404,7 @@ import { mountTabPill } from "./tab-pill.js";
       if (state.calendarOpen) closeDatePicker();
       else openDatePicker();
     });
-    document.getElementById("date-today")?.addEventListener("click", () => goToDate(defaultDate()));
+    document.getElementById("date-today")?.addEventListener("click", () => goToDate(kstToday()));
     document.getElementById("date-prev")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, -1)));
     document.getElementById("date-next")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, 1)));
   }
@@ -543,15 +543,10 @@ import { mountTabPill } from "./tab-pill.js";
     }
   }
 
-  function renderClosed(kind, reason) {
-    const title = kind === "meal" ? "급식 없음" : "시간표 없음";
-    const message = reason.type === "weekend"
-      ? (kind === "meal" ? "주말인데 급식을 왜찾음?" : "주말에도 학교를 가고 싶으신가요?")
-      : (kind === "meal" ? reason.name + "인데 급식을 왜찾음?" : reason.name + "인데도 학교를 가고 싶으신가요?");
-
-    els.cards[kind].innerHTML =
-      '<div class="empty-state"><div><h3>' + escapeHtml(title) + '</h3><p>' +
-      escapeHtml(message) + '</p></div></div>';
+  // Weekends have no school lunch, so the meal card says so instead of asking NEIS.
+  function renderWeekendMeal() {
+    els.cards.meal.innerHTML =
+      '<div class="empty-state"><div><h3>급식이 없는 날이에요</h3><p>주말에는 급식이 나오지 않아요.</p></div></div>';
   }
 
   const ALLERGENS = {
@@ -823,7 +818,7 @@ import { mountTabPill } from "./tab-pill.js";
       <div class="meal-footer">
         <div class="meal-calories">
           <span class="meal-calories-label">열량</span>
-          <strong>${data.calories ? escapeHtml(data.calories) : "정보 없음"}</strong>
+          <strong>${data.calories ? escapeHtml(data.calories) : "정보가 없어요"}</strong>
         </div>
         <button class="allergy-button" type="button" aria-haspopup="dialog">알레르기 번호 정보</button>
       </div>`;
@@ -876,7 +871,7 @@ import { mountTabPill } from "./tab-pill.js";
   let teacherSelect = null;
   let lastRefreshAt = 0;
 
-  function classOptionsCacheKey(date = state.date, grade = state.grade) {
+  function classOptionsCacheKey(date = timetableDate(state.date), grade = state.grade) {
     const day = date.getUTCDay();
     const monday = civilDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - (day === 0 ? 6 : day - 1));
     return formatDateParam(monday) + "-" + grade;
@@ -887,7 +882,7 @@ import { mountTabPill } from "./tab-pill.js";
       .sort((a, b) => a - b).map(n => ({value: String(n), label: n + "반"}));
   }
 
-  function readCachedClassOptions(date = state.date, grade = state.grade) {
+  function readCachedClassOptions(date = timetableDate(state.date), grade = state.grade) {
     try {
       const cached = JSON.parse(storage.getItem("ygmhelper-classes-v2-" + classOptionsCacheKey(date, grade)) || "null");
       return cached?.expiresAt > Date.now() && Array.isArray(cached.values) ? cached.values : [];
@@ -914,9 +909,9 @@ import { mountTabPill } from "./tab-pill.js";
     return changed;
   }
 
-  function applyClassOptions(values, persist = true, date = state.date, grade = state.grade) {
+  function applyClassOptions(values, persist = true, date = timetableDate(state.date), grade = state.grade) {
     if (guestLocked) return false;
-    if (formatDateParam(date) !== formatDateParam(state.date) || grade !== state.grade) return false;
+    if (formatDateParam(date) !== formatDateParam(timetableDate(state.date)) || grade !== state.grade) return false;
     const options = classOptionsFromValues(values);
     if (!options.length) return false;
     const previous = state.className;
@@ -928,23 +923,6 @@ import { mountTabPill } from "./tab-pill.js";
     return state.className !== previous;
   }
 
-  async function loadClassOptions(force = false) {
-    const date = new Date(state.date), grade = state.grade;
-    const token = requests.begin("classes", classOptionsCacheKey(date, grade), 3600000, force);
-    if (!token) return;
-    const cached = readCachedClassOptions(date, grade);
-    if (cached.length) applyClassOptions(cached, false, date, grade);
-    let success = false;
-    try {
-      const data = await fetchJson("/api/classes?date=" + formatDateParam(date) + "&grade=" + grade, {signal: token.signal});
-      if (!token.current() || formatDateParam(state.date) !== formatDateParam(date) || state.grade !== grade) return;
-      if (!data.classes?.length) throw new Error("해당 학년의 반 정보를 찾을 수 없어요.");
-      applyClassOptions(data.classes, true, date, grade); success = true;
-    } catch (error) {
-      if (token.current() && state.grade === grade && formatDateParam(state.date) === formatDateParam(date) && !cached.length) setStatus("timetable", error.message, "error");
-    } finally { token.finish(success); }
-  }
-
   async function loadMeal({force = false} = {}) {
     const date = new Date(state.date);
     const token = requests.begin("meal", formatDateParam(date), 60000, force);
@@ -953,7 +931,7 @@ import { mountTabPill } from "./tab-pill.js";
     removeAllergenModalNow();
     setStatus("meal", "");
     const closedReason = getClosedReason(date);
-    if (closedReason) { renderClosed("meal", closedReason); token.finish(true); return; }
+    if (closedReason) { renderWeekendMeal(); token.finish(true); return; }
     setLoading("meal");
     let success = false;
     try {
@@ -970,7 +948,8 @@ import { mountTabPill } from "./tab-pill.js";
   let displayedTimetable = null;
 
   async function loadTimetable({force = false, retry = false} = {}) {
-    const date = new Date(state.date), grade = state.grade, className = state.className;
+    // On a weekend the timetable shows the week after it, like Comcigan does.
+    const date = timetableDate(new Date(state.date)), grade = state.grade, className = state.className;
     const teacherMode = state.timetableMode === "teacher";
     const key = state.timetableMode + "-" + formatDateParam(date) + "-" + (teacherMode ? state.teacherId : grade + "-" + className);
     const weekKey = state.timetableMode + "-" + classOptionsCacheKey(date, teacherMode ? "teacher" : grade) + "-" + (teacherMode ? state.teacherId : className);
@@ -986,8 +965,6 @@ import { mountTabPill } from "./tab-pill.js";
     if (!token) return;
     setStatus("timetable", "");
     document.querySelector(".weekly-section").hidden = false;
-    const closedReason = getClosedReason(date);
-    if (closedReason && !teacherMode) void loadClassOptions();
 
 
     showTimetableLoading();
@@ -1083,7 +1060,6 @@ import { mountTabPill } from "./tab-pill.js";
       (value) => {
         state.grade = value;
         storage.setItem("ygmhelper-grade", value);
-        requests.cancel("classes");
 
         const cached = readCachedClassOptions();
         if (cached.length) {
@@ -1109,6 +1085,17 @@ import { mountTabPill } from "./tab-pill.js";
       for(const name of ['grade','class'])document.querySelector('[data-select="'+name+'"]').hidden=state.timetableMode==='teacher';
       void loadTimetable();
     }));
+    // A verified student who saved a grade and class opens the timetable on it.
+    window.addEventListener("membership-state", event => {
+      const profile = event.detail.studentProfile;
+      if (!profile) return;
+      const grade = String(profile.grade), className = String(profile.class);
+      if (state.grade === grade && state.className === className) return;
+      state.grade = grade; state.className = className;
+      gradeSelect?.set(grade);
+      classSelect?.setOptions([{value: className, label: className + "반"}], className);
+      void loadTimetable();
+    }, {once: true});
     window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있어요';if(event.detail.signedIn===false&&lockToGuestClass())void loadTimetable();});
     const cachedInitialClasses = readCachedClassOptions();
 
@@ -1169,16 +1156,15 @@ import { mountTabPill } from "./tab-pill.js";
       }
     });
 
-    // When the day changes while the page is open, follow it if the visitor was still on the default date.
-    let lastToday = formatDateParam(kstToday()), lastDefault = formatDateParam(defaultDate());
+    // When the day changes while the page is open, follow it if the visitor was still on today.
+    let lastToday = formatDateParam(kstToday());
     function resume() {
       if (document.visibilityState === "hidden") return;
       const today = kstToday(), todayKey = formatDateParam(today);
       const changed = todayKey !== lastToday;
       if (changed) {
-        if (formatDateParam(state.date) === lastDefault || !isDateSelectable(state.date)) state.date = defaultDate(today);
+        if (formatDateParam(state.date) === lastToday || !isDateSelectable(state.date)) state.date = today;
         lastToday = todayKey;
-        lastDefault = formatDateParam(defaultDate(today));
         closeFloatingMenus(); syncDateControl();
       }
       if (changed || Date.now() - lastRefreshAt > 30000) refreshData({force: true});

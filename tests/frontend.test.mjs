@@ -31,7 +31,6 @@ async function boot(t,fetchImpl,{deniedStorage=false,savedClass='1',width=1024,t
 function defaultResponse(url){
   if(url.startsWith('/api/meal-rating'))return Response.json({ok:true,total:0,counts:{},myRating:null,average:null,canVote:true,csrf:"fixture-csrf"});
   if(url.startsWith('/api/meal?'))return Response.json({ok:true,date:new URL(url,'https://test').searchParams.get('date'),items:['비타민C100음료 (12)','우유 (선택)'],calories:'100 Kcal'});
-  if(url.startsWith('/api/classes'))return Response.json({ok:true,classes:[1,2]});
   const days=Array.from({length:5},(_,i)=>{const d=new Date(fixtureRange().minDate);d.setUTCDate(d.getUTCDate()+i);return {date:helpers.dateParam(d),items:[{period:1,subject:'국어',teacher:'교사*'}]};});
   return Response.json({ok:true,classes:[1,2],items:days[0].items,days,available:true});
 }
@@ -107,16 +106,6 @@ test('rating POST failure preserves previous summary and shows recovery message'
   document.querySelector('.meal-rating-option').click();await flush();
   assert.equal(document.querySelector('.rating-count').textContent,'0표');assert.match(document.querySelector('.meal-rating-status').textContent,/요청이 많/);
   assert.equal(document.querySelector('.meal-rating-option').disabled,false);
-});
-test('late weekend class response cannot overwrite another grade cache',async t=>{
-  let resolveOld;let initial=true;
-  const {document,w}=await boot(t,url=>url.startsWith('/api/timetable')&&initial?(initial=false,Response.json({ok:false},{status:502})):url.startsWith('/api/classes')&&url.includes('grade=1')?new Promise(resolve=>{resolveOld=resolve;}):defaultResponse(url));
-  const saturday=new Date(fixtureRange().minDate);saturday.setUTCDate(saturday.getUTCDate()+5);
-  clickDate(document,helpers.dateParam(saturday));await flush();assert(resolveOld);
-  document.querySelector('[data-select="grade"] .select-trigger').click();document.querySelector('[data-select="grade"] [data-value="2"]').click();await flush();
-  resolveOld(Response.json({ok:true,classes:[1,2,3,4,5,6,7,8]}));await flush();
-  const keys=Object.keys(w.localStorage).filter(k=>k.startsWith('ygmhelper-classes-v2-')&&k.endsWith('-2'));
-  assert(keys.length);assert.deepEqual(JSON.parse(w.localStorage.getItem(keys[0])).values,[1,2]);
 });
 test('repeated viewport/tab triggers deduplicate fresh requests',async t=>{
   const {document,calls}=await boot(t);const before=calls.filter(c=>c.url.startsWith('/api/timetable')).length;
@@ -241,16 +230,25 @@ test('guest preview renders NEIS table geometry with obscured lower rows and ove
  assert.equal(document.querySelector('#weekly-timetable .weekly-table').textContent.includes('교사'),false);
 });
 
-test('on a Saturday the page opens on the next Monday and never asks for the weekend itself',async t=>{
+test('on a Saturday the page opens on today, shows no meal and shows the next week timetable',async t=>{
  const {document,calls}=await boot(t,null,{today:'2026-11-07T03:00:00Z'});
- assert(document.querySelector('.date-trigger span').textContent.includes('11월 9일'));
- assert(calls.some(c=>c.url==='/api/meal?date=20261109'));
- assert(!calls.some(c=>/date=2026110[78]/.test(c.url)),'no request for Saturday or Sunday');
- assert(calls.some(c=>c.url.startsWith('/api/timetable?date=20261109')));
+ assert(document.querySelector('.date-trigger span').textContent.includes('11월 7일'),'the date shown is the real today');
+ assert(document.getElementById('date-today').disabled,'"오늘" is already today');
+ assert.equal(calls.filter(c=>c.url.startsWith('/api/meal?')).length,0,'no meal request for a weekend');
+ assert.equal(document.querySelector('.meal-rating-option'),null);
+ assert(calls.some(c=>c.url.startsWith('/api/timetable?date=20261109')),'the timetable asks for the next week');
 });
 
 test('lesson locations have a custom map-pin icon and accessible label',async t=>{
  const days=Array.from({length:5},(_,i)=>{const d=new Date(fixtureRange().minDate);d.setUTCDate(d.getUTCDate()+i);return {date:helpers.dateParam(d),items:[{period:1,subject:'과학',location:'과학실'}]};});
  const {document}=await boot(t,url=>url.startsWith('/api/timetable')?Response.json({ok:true,classes:[1,2],days}):defaultResponse(url));
  assert.equal(document.querySelectorAll('.weekly-location svg').length,5);assert.equal(document.querySelector('.weekly-location').textContent,'과학실');
+});
+test('a verified student with a saved grade and class opens the timetable on it',async t=>{
+ const {document,calls,w}=await boot(t,url=>url.startsWith('/api/timetable')?Response.json({ok:true,classes:[1,2,3,4,5,6,7,8],days:[]}):defaultResponse(url));
+ w.dispatchEvent(new w.CustomEvent('membership-state',{detail:{signedIn:true,studentVerified:true,studentProfile:{grade:2,class:3,number:14}}}));
+ await flush();
+ assert.equal(document.querySelector('[data-select="grade"] .select-value').textContent,'2학년');
+ assert.equal(document.querySelector('[data-select="class"] .select-value').textContent,'3반');
+ assert(calls.some(c=>c.url.startsWith('/api/timetable')&&c.url.includes('grade=2&class=3')));
 });

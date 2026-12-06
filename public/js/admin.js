@@ -62,7 +62,7 @@ function renderMembers(data){
 }
 function renderBlocks(data){
  const body=table(['차단 식별자','관련 회원','차단 시각','관리']);
- for(const block of data.blocks){const row=node('tr'),actions=node('td');actions.append(button('차단 해제',()=>api('unblock-ip',{ipHash:block.ip_hash})));row.append(node('td',block.ip_hash.slice(0,12)),node('td',block.username||'기록 없음'),node('td',time(block.blocked_at)),actions);body.append(row);}
+ for(const block of data.blocks){const row=node('tr'),actions=node('td');actions.append(button('차단 해제',()=>api('unblock-ip',{ipHash:block.ip_hash})));row.append(node('td',block.ip_hash.slice(0,12)),node('td',block.username||'기록이 없어요'),node('td',time(block.blocked_at)),actions);body.append(row);}
  const note=node('p','IP 원문은 저장하지 않아요. 회원의 인증 기회도 복구하려면 회원 탭에서 시도를 초기화해 주세요.','admin-note');$('#admin-list').append(note);
  if(!data.blocks.length){const row=node('tr'),cell=node('td','차단된 IP가 없어요.');cell.colSpan=4;row.append(cell);body.append(row);}
 }

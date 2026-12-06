@@ -5,9 +5,9 @@ import {flushSync} from 'react-dom';
 const weekdays = ['월', '화', '수', '목', '금'];
 
 function Lesson({item}) {
-  if (!item) return <span className="no-lesson" aria-label="수업 없음" />;
+  if (!item) return <span className="no-lesson" aria-label="수업이 없어요" />;
   return <div className="weekly-lesson">
-    <strong>{item.subject || '수업 정보 없음'}</strong>
+    <strong>{item.subject || '수업 정보가 없어요'}</strong>
     {item.classLabel && <span>{item.classLabel}</span>}
     {item.teacher && <span>{String(item.teacher).trim()}</span>}
     {item.location && <span className="weekly-location">

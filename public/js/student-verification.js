@@ -32,7 +32,7 @@ form.addEventListener('submit',async event=>{
  const fields=new FormData(form),building=fields.get('building'),floor=Number(fields.get('floor'));
  if(!building||!floor){showError('보건실의 건물과 층을 모두 선택해 주세요.');form.querySelector(!building?'[name="building"]':'[name="floor"]').focus();return;}
  busy=true;submit.disabled=true;submit.setAttribute('aria-busy','true');
- try{await api('student-verify',{mealOrder:order,building,floor});location.replace('/account.html');}
+ try{await api('student-verify',{mealOrder:order,building,floor});location.replace('/account.html#student-profile');}
  catch(e){showError(e.message);if(e.code==='STUDENT_VERIFICATION_LOCKED')lockForm();}
  finally{busy=false;submit.disabled=locked;submit.removeAttribute('aria-busy');}
 });

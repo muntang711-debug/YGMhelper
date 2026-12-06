@@ -545,50 +545,6 @@ function classNumbersFromComcigan(data, grade) {
   return Array.from({ length: Math.max(0, gradeData.length - 1) }, (_, index) => index + 1);
 }
 
-async function handleClasses(url, env) {
-  const date = url.searchParams.get("date") || "";
-  const grade = url.searchParams.get("grade") || "";
-
-  if (!validDate(date)) {
-    return json({ ok: false, error: "날짜 형식이 올바르지 않아요." }, 400);
-  }
-
-  if (!/^[1-3]$/.test(grade)) {
-    return json({ ok: false, error: "학년 값이 올바르지 않아요." }, 400);
-  }
-
-  const requestedWeek = comciganWeekForDate(date);
-  if (requestedWeek === null) {
-    return json({
-      ok: true,
-      date,
-      grade,
-      classes: [],
-      source: "comcigan",
-      available: false,
-      message: "컴시간에서는 현재 주와 다음 주까지만 조회할 수 있어요."
-    }, 200, {
-      "Cache-Control": "no-store"
-    });
-  }
-
-  const weekNum = requestedWeek;
-  const data = await fetchComciganWeek(weekNum, env, url.searchParams.get('fresh') === '1');
-  const classes = classNumbersFromComcigan(data, grade);
-
-  return json({
-    ok: true,
-    date,
-    grade,
-    classes,
-    source: "comcigan",
-    available: classes.length > 0,
-    week: weekNum
-  }, 200, {
-    "Cache-Control": "public, max-age=300"
-  });
-}
-
 // Signed-out visitors get a teaser: grade 1 class 1 only, whatever they ask for.
 async function publicTimetable(url, env) {
   const date=url.searchParams.get("date")||"", grade="1", className="1";
@@ -990,7 +946,7 @@ export default {
         response = await authHandler(request, env, ctx);
       } else if (isApi) {
         const rating = url.pathname === "/api/meal-rating";
-        const paths = ["/api/meal", "/api/classes", "/api/timetable", "/api/meal-rating", "/api/teacher-timetable"];
+        const paths = ["/api/meal", "/api/timetable", "/api/meal-rating", "/api/teacher-timetable"];
         const allowed = rating ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"];
         if (!paths.includes(url.pathname)) {
           response = json({ok: false, error: "API 경로를 찾을 수 없어요."}, 404);
@@ -1008,7 +964,6 @@ export default {
             const session = await memberSession(request, env);
             const timetableEnv = {...env, TEACHER_NAMES_VERIFIED: isVerifiedStudent(session)};
             if (env.MEMBERSHIP_ENABLED === "true" && !session) response = await publicTimetable(url, env);
-            else if (url.pathname === "/api/classes") response = await handleClasses(url, timetableEnv);
             else response = await handleTimetable(url, timetableEnv);
           }
         }

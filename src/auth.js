@@ -72,7 +72,7 @@ export async function memberSession(request,env) {
  const token=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
  if(!validToken(token))return null;
  const now=Date.now();
- const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
+ const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at,m.student_grade,m.student_class,m.student_number FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
  if(session&&now-session.last_seen>60000)await env.DB.prepare('UPDATE member_sessions SET last_seen=? WHERE token_hash=?').bind(now,session.token_hash).run();return session;
 }
 async function verifyBot(body,request,env,action) {
@@ -107,18 +107,32 @@ export async function authHandler(request,env,ctx) {
  env={...env,DB:env.AUTH_DB||env.DB};const url=new URL(request.url),action=url.pathname.split('/').pop();
  if(env.MEMBERSHIP_ENABLED!=='true')return fail('회원 기능을 준비 중이에요.',503);
  if(action==='config'&&request.method==='GET')return reply({ok:true,sitekey:env.TURNSTILE_SITEKEY||'',consentVersion,registrationOpen:env.REGISTRATION_OPEN==='true',passwordAuthAvailable:env.PASSWORD_AUTH_AVAILABLE!=='false'});
- if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env)),marketingEmail:s.marketing_email===1,marketingEmailAt:s.marketing_email_at??null}:null,csrf:s?.csrf||null});}
+ if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env)),marketingEmail:s.marketing_email===1,marketingEmailAt:s.marketing_email_at??null,studentProfile:isVerifiedStudent(s)&&s.student_grade?{grade:s.student_grade,class:s.student_class,number:s.student_number}:null}:null,csrf:s?.csrf||null});}
  if(action==='verify-status'&&request.method==='GET'){
   const pending=await pendingVerification(request,env);
   return reply({ok:true,pending:!!pending,expired:!!pending&&pending.expires_at<=Date.now(),email:pending?maskEmail(pending.email):null,resendAt:pending?pending.issued_at+60000:null});
  }
- if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify','marketing'].includes(action))return fail('경로를 찾을 수 없어요.',404);
+ if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify','marketing','student-profile'].includes(action))return fail('경로를 찾을 수 없어요.',404);
  if(request.method!=='POST')return fail('지원하지 않는 요청 방식이에요.',405);
  if(request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return fail('허용되지 않은 요청 출처예요.',403);
  if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('JSON 요청이 필요해요.',415);
  let body;try{body=JSON.parse(new TextDecoder().decode(await readBounded(request,4096,{request:true})));}catch{return fail('요청을 확인해 주세요.');}
  if(!body||typeof body!=='object'||Array.isArray(body))return fail('요청을 확인해 주세요.');
  const ip=request.headers.get('CF-Connecting-IP')||'local';
+ // Grade, class and number of a verified student. The timetable opens on this grade and class.
+ if(action==='student-profile'){
+  const session=await memberSession(request,env);
+  if(!session)return fail('다시 로그인해 주세요.',401);
+  if(!sessionCsrfValid(request,session))return fail('페이지를 새로고침한 후 다시 시도해 주세요.',403);
+  if(!isVerifiedStudent(session))return fail('학생 인증 후 입력할 수 있어요.',403);
+  const grade=body.grade,klass=body.class,number=body.number;
+  if(!Number.isInteger(grade)||grade<1||grade>3)return fail('학년을 확인해 주세요.',400,'grade');
+  if(!Number.isInteger(klass)||klass<1||klass>20)return fail('반을 확인해 주세요.',400,'class');
+  if(!Number.isInteger(number)||number<1||number>50)return fail('번호를 확인해 주세요.',400,'number');
+  if(!await limit(env,'profile:'+session.id,20))return fail('잠시 후 다시 시도해 주세요.',429);
+  await env.DB.prepare('UPDATE members SET student_grade=?,student_class=?,student_number=? WHERE id=?').bind(grade,klass,number,session.id).run();
+  return reply({ok:true,studentProfile:{grade,class:klass,number}});
+ }
  if(action==='marketing'){
   const session=await memberSession(request,env);
   if(!session)return fail('다시 로그인해 주세요.',401);

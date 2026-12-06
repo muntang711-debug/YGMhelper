@@ -7,7 +7,7 @@ import {adminHandler} from '../src/admin.js';
 import {totpCode,matchingTotpStep} from '../src/totp.js';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const seed='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // RFC 6238 public test vector, never a deployed credential.
-const schemas=await Promise.all(['0001_members.sql','0002_email_auth.sql','0003_session_preferences.sql','0004_student_verification.sql','0005_student_quiz_limits.sql','0006_admin.sql','0007_marketing_consent.sql'].map(name=>fs.readFile(new URL('../auth-migrations/'+name,import.meta.url),'utf8')));
+const schemas=await Promise.all(['0001_members.sql','0002_email_auth.sql','0003_session_preferences.sql','0004_student_verification.sql','0005_student_quiz_limits.sql','0006_admin.sql','0007_marketing_consent.sql','0008_student_profile.sql'].map(name=>fs.readFile(new URL('../auth-migrations/'+name,import.meta.url),'utf8')));
 function setup(t){
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');schemas.forEach(sql=>db.exec(sql));t.after(()=>db.close());
  const AUTH_DB={prepare(sql){let args=[];const statement={bind(...values){args=values;return statement;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return {results:db.prepare(sql).all(...args)};},async run(){return {meta:{changes:db.prepare(sql).run(...args).changes}};}};return statement;},async batch(statements){db.exec('BEGIN');try{const results=await Promise.all(statements.map(s=>s.run()));db.exec('COMMIT');return results;}catch(error){db.exec('ROLLBACK');throw error;}}};

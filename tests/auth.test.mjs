@@ -11,9 +11,10 @@ const awaitStudentSchema=await fs.readFile(new URL('../auth-migrations/0004_stud
 const quizLimitsSchema=await fs.readFile(new URL('../auth-migrations/0005_student_quiz_limits.sql',import.meta.url),'utf8');
 const adminSchema=await fs.readFile(new URL('../auth-migrations/0006_admin.sql',import.meta.url),'utf8');
 const marketingSchema=await fs.readFile(new URL('../auth-migrations/0007_marketing_consent.sql',import.meta.url),'utf8');
+const profileSchema=await fs.readFile(new URL('../auth-migrations/0008_student_profile.sql',import.meta.url),'utf8');
 const password='a-long-local-test-password';
 function setup(t){
- const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(schema);db.exec(sessionSchema);db.exec(awaitStudentSchema);db.exec(quizLimitsSchema);db.exec(adminSchema);db.exec(marketingSchema);t.after(()=>db.close());
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(schema);db.exec(sessionSchema);db.exec(awaitStudentSchema);db.exec(quizLimitsSchema);db.exec(adminSchema);db.exec(marketingSchema);db.exec(profileSchema);t.after(()=>db.close());
  const DB={
   prepare(sql){
    const args=[];
@@ -165,7 +166,7 @@ test('failed bot checks use IP quotas without consuming login or recovery quotas
  assert.equal(c.bots,before);
 });
 test('guest preview contains full public NEIS week but no Comcigan or teacher names',async t=>{
- const {env}=setup(t);const {dateParam,selectableRange}=await import('../public/js/common.js');const date=dateParam(selectableRange().minDate);let calls=[];
+ const {env}=setup(t);const {dateParam,baseMonday}=await import('../public/js/common.js');const date=dateParam(baseMonday());let calls=[];
  t.mock.method(globalThis,'fetch',async url=>{calls.push(String(url));assert.equal(new URL(url).pathname,'/hub/misTimetable');return Response.json({misTimetable:[{head:[{RESULT:{CODE:'INFO-000'}}]},{row:[{ALL_TI_YMD:date,GRADE:'1',CLASS_NM:'1',PERIO:'1',ITRT_CNTNT:'국어'},{ALL_TI_YMD:date,GRADE:'1',CLASS_NM:'1',PERIO:'2',ITRT_CNTNT:'수학'}]}]});});
  t.mock.method(console,'log',()=>{});const r=await worker.fetch(new Request('https://localhost/api/timetable?date='+date+'&grade=1&class=1&view=week'),env);const b=await r.json();assert.equal(r.status,200);assert.equal(b.preview,true);assert.equal(b.days[0].items.length,2);assert.equal(b.days[0].items[0].subject,'국어');assert.equal(b.days[0].items[0].teacher,undefined);assert.equal(calls.length,1);
 });
@@ -259,7 +260,7 @@ test('remember choice controls cookie and server lifetime without extending defa
  c.db.exec('UPDATE member_sessions SET expires_at=0');assert.equal(await memberSession(new Request('https://localhost',{headers:{Cookie:cookie}}),c.env),null);
 });
 test('guests always get the grade 1 class 1 preview, whatever grade and class they ask for',async t=>{
- const {env}=setup(t);const {dateParam,selectableRange}=await import('../public/js/common.js');const date=dateParam(selectableRange().minDate);let asked;
+ const {env}=setup(t);const {dateParam,baseMonday}=await import('../public/js/common.js');const date=dateParam(baseMonday());let asked;
  t.mock.method(globalThis,'fetch',async url=>{asked=new URL(url).searchParams.get('GRADE');return Response.json({misTimetable:[{head:[{RESULT:{CODE:'INFO-000'}}]},{row:[{ALL_TI_YMD:date,GRADE:'1',CLASS_NM:'1',PERIO:'1',ITRT_CNTNT:'국어'},{ALL_TI_YMD:date,GRADE:'3',CLASS_NM:'2',PERIO:'1',ITRT_CNTNT:'체육'}]}]});});
  t.mock.method(console,'log',()=>{});
  const b=await (await worker.fetch(new Request('https://localhost/api/timetable?date='+date+'&grade=3&class=2&view=week'),env)).json();
@@ -287,4 +288,17 @@ test('members can turn marketing email on and off with CSRF and get a result not
  const off=await (await authHandler(req('marketing',{marketingEmail:false},{Cookie:cookie,'X-CSRF-Token':b.csrf}),c.env)).json();
  assert.equal(off.marketingEmail,false);assert.equal(c.db.prepare('SELECT marketing_email FROM members').get().marketing_email,0);assert(c.mails.at(-1).text.includes('수신 거부(동의 철회)'));
  assert.equal((await authHandler(req('marketing',{marketingEmail:true}),c.env)).status,401);
+});
+test('only verified students can save grade, class and number, within range, and the session returns them',async t=>{
+ const c=setup(t);const r=await register(c),b=await r.json(),cookie=r.headers.get('Set-Cookie').split(';')[0];
+ const save=(body,headers={Cookie:cookie,'X-CSRF-Token':b.csrf})=>authHandler(req('student-profile',body,headers),c.env);
+ const session=async()=>(await (await authHandler(new Request('https://localhost/api/auth/session',{headers:{Cookie:cookie}}),c.env)).json()).user;
+ assert.equal((await save({grade:2,class:3,number:14})).status,403,'not verified yet');
+ c.db.prepare('UPDATE members SET student_verified_at=?').run(Date.now());
+ assert.equal((await save({grade:2,class:3,number:14},{Cookie:cookie})).status,403,'CSRF is required');
+ for(const bad of [{grade:4,class:3,number:14},{grade:2,class:0,number:14},{grade:2,class:3,number:51},{grade:'2',class:3,number:14}])assert.equal((await save(bad)).status,400);
+ assert.equal((await session()).studentProfile,null);
+ const ok=await (await save({grade:2,class:3,number:14})).json();assert.deepEqual(ok.studentProfile,{grade:2,class:3,number:14});
+ assert.deepEqual((await session()).studentProfile,{grade:2,class:3,number:14});
+ assert.equal((await authHandler(req('student-profile',{grade:2,class:3,number:14}),c.env)).status,401);
 });

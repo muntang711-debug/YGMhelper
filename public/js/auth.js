@@ -80,7 +80,7 @@ async function main(){
  if(action==='delete'){
   const session=await api('session');if(!session.user){location.replace('/login.html');return;}csrf=session.csrf;
   document.querySelector('#account-user').textContent=session.user.username+'님';
-  const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증 완료':session.user.studentVerificationBlocked?'학생 인증 시도가 차단됐어요.':'미인증';
+  const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증을 마쳤어요.':session.user.studentVerificationBlocked?'학생 인증 시도가 차단됐어요.':'아직 인증하지 않았어요.';
   const studentLink=document.querySelector('#student-verify-link');if(studentLink)studentLink.hidden=!!session.user.studentVerified||!!session.user.studentVerificationBlocked;
   document.querySelector('#logout').addEventListener('click',async()=>{try{await api('logout',{});location.replace('/');}catch(e){message(e.message,'error');}});
  }else if(usesBot){

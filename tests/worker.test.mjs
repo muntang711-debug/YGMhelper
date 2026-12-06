@@ -5,12 +5,12 @@ import {DatabaseSync} from 'node:sqlite';
 import iconv from 'iconv-lite';
 import {createHash} from 'node:crypto';
 import worker from '../src/worker.js';
-import {dateParam, kstToday, selectableRange} from '../public/js/common.js';
+import {dateParam, kstToday, baseMonday} from '../public/js/common.js';
 import {readBounded, SECURITY_HEADERS} from '../src/http.js';
 
 const schema=await fs.readFile(new URL('../migrations/0001_meal_ratings.sql',import.meta.url),'utf8');
 const today=dateParam(kstToday());
-const monday=dateParam(selectableRange().minDate);
+const monday=dateParam(baseMonday());
 const voter='abcdefab-cdef-4abc-8abc-abcdefabcdef';
 const neis={mealServiceDietInfo:[{head:[{RESULT:{CODE:'INFO-000'}}]},{row:[{MMEAL_SC_CODE:'2',DDISH_NM:'밥 (5)<br/>우유 (2)',CAL_INFO:'800 Kcal'}]}]};
 function limiter(limit){const counts=new Map();return {async limit({key}){const n=(counts.get(key)||0)+1;counts.set(key,n);return {success:n<=limit};}};}
@@ -21,7 +21,7 @@ function environment(t){
     DB:{prepare(sql){return {bind(...args){return {async all(){return {results:db.prepare(sql).all(...args)};},async first(){return db.prepare(sql).get(...args)||null;},async run(){return db.prepare(sql).run(...args);}};}};}},
     ASSETS:{async fetch(){return new Response('not found',{status:404});}}};
 }
-const authSchema=(await Promise.all(['0001_members.sql','0002_email_auth.sql','0003_session_preferences.sql','0004_student_verification.sql','0005_student_quiz_limits.sql','0006_admin.sql','0007_marketing_consent.sql'].map(name=>fs.readFile(new URL('../auth-migrations/'+name,import.meta.url),'utf8')))).join('\n');
+const authSchema=(await Promise.all(['0001_members.sql','0002_email_auth.sql','0003_session_preferences.sql','0004_student_verification.sql','0005_student_quiz_limits.sql','0006_admin.sql','0007_marketing_consent.sql','0008_student_profile.sql'].map(name=>fs.readFile(new URL('../auth-migrations/'+name,import.meta.url),'utf8')))).join('\n');
 const sessionToken='a'.repeat(64),csrf='c'.repeat(64);
 function ratingEnvironment(t){
  const env=environment(t);env.sqlite.exec(authSchema);
@@ -50,7 +50,7 @@ function mockComci(t,data){
 
 test('all APIs reject impossible dates without calling upstream',async t=>{
   quiet(t);const env=environment(t);let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;throw Error('unexpected');});
-  for(const path of ['/api/meal?date=20260230','/api/classes?date=20261301&grade=1','/api/timetable?date=20260010&grade=1&class=1','/api/meal-rating?date=20260230'])assert.equal((await worker.fetch(request(path),env)).status,400);
+  for(const path of ['/api/meal?date=20260230','/api/timetable?date=20260010&grade=1&class=1','/api/meal-rating?date=20260230'])assert.equal((await worker.fetch(request(path),env)).status,400);
   assert.equal(calls,0);
 });
 test('meal JSON and security headers',async t=>{
@@ -63,7 +63,7 @@ test('unknown paths are 404 and read APIs reject write methods',async t=>{
   quiet(t);const env=environment(t);
   assert.equal((await worker.fetch(request('/api/unknown'),env)).status,404);
   assert.equal((await worker.fetch(request('/missing.css'),env)).status,404);
-  for(const path of ['/api/meal','/api/classes','/api/timetable']){
+  for(const path of ['/api/meal','/api/timetable']){
     const r=await worker.fetch(request(path,{}),env);assert.equal(r.status,405);assert.equal(r.headers.get('Allow'),'GET, HEAD');
   }
 });
@@ -194,7 +194,7 @@ test('malformed Comcigan lookup and excessive class/period counts reject',async 
 test('weekly timetable shares one snapshot and maps weekday and weekend selections',async t=>{
   quiet(t);const calls=mockComci(t,comciData());const env=environment(t);
   for(const offset of [0,1,5,6]){
-    calls.length=0;const date=new Date(selectableRange().minDate);date.setUTCDate(date.getUTCDate()+offset);
+    calls.length=0;const date=new Date(baseMonday());date.setUTCDate(date.getUTCDate()+offset);
     const r=await worker.fetch(request('/api/timetable?date='+dateParam(date)+'&grade=1&class=1&view=week'),env);
     assert.equal(r.status,200);const data=await r.json();
     assert.equal(data.days.length,5);assert.equal(data.weekStart,monday);
@@ -230,7 +230,7 @@ test('empty daily days and lessons never inherit the original timetable',async t
 });
 
 function neisPayload(service, rows) { return {[service]:[{head:[{RESULT:{CODE:'INFO-000'}}]},{row:rows}]}; }
-function weekdayDate(offset) { const d=new Date(selectableRange().minDate); d.setUTCDate(d.getUTCDate()+offset); return dateParam(d); }
+function weekdayDate(offset) { const d=new Date(baseMonday()); d.setUTCDate(d.getUTCDate()+offset); return dateParam(d); }
 test('exam week uses NEIS only with no teachers or changed markers',async t=>{
  quiet(t);const calls=[];const dates=Array.from({length:5},(_,i)=>weekdayDate(i));
  t.mock.method(globalThis,'fetch',async value=>{const u=new URL(String(value));calls.push(u);

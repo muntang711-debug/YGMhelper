@@ -33,15 +33,17 @@ export function baseMonday(today = kstToday()) {
   return new Date(today.getTime() + offset * DAY_MS);
 }
 
-// The date the page opens on: today on weekdays, the next Monday on weekends.
-export function defaultDate(today = kstToday()) {
-  const weekday = today.getUTCDay();
-  return weekday === 0 || weekday === 6 ? baseMonday(today) : today;
+// A weekend date shows the timetable of the week after it, matching Comcigan; weekdays show their own week.
+export function timetableDate(date) {
+  const weekday = date.getUTCDay();
+  return weekday === 0 || weekday === 6 ? baseMonday(date) : date;
 }
 
+// Today is always selectable, weekends included; the range then runs to the Sunday after next week.
 export function selectableRange(today = kstToday()) {
   const monday = baseMonday(today);
-  return {minDate: monday, maxDate: new Date(monday.getTime() + 13 * DAY_MS)};
+  const weekday = today.getUTCDay();
+  return {minDate: weekday === 0 || weekday === 6 ? today : monday, maxDate: new Date(monday.getTime() + 13 * DAY_MS)};
 }
 
 export function parseMealText(text) {

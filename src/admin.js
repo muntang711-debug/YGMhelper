@@ -43,7 +43,7 @@ export async function adminHandler(request,env){
   if(!await sessionOf(request,db))return fail('관리자 로그인이 필요해요.',401);
   const cursor=url.searchParams.get('cursor')||'';if(!/^[a-zA-Z0-9_-]{0,64}$/.test(cursor))return fail('페이지 정보가 올바르지 않아요.');
   if(action==='members'){
-   const r=await db.prepare('SELECT id,username,email,email_verified,created_at,student_verified_at,student_quiz_attempts FROM members WHERE id>? ORDER BY id LIMIT 51').bind(cursor).all();
+   const r=await db.prepare('SELECT id,username,email,email_verified,created_at,student_verified_at,student_quiz_attempts,marketing_email,marketing_email_at,student_grade,student_class,student_number FROM members WHERE id>? ORDER BY id LIMIT 51').bind(cursor).all();
    const rows=r.results||[];return reply({ok:true,members:rows.slice(0,50),nextCursor:rows.length>50?rows[49].id:null});
   }
   if(action==='ip-blocks'){

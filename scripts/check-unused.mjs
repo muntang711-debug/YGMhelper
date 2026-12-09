@@ -22,8 +22,8 @@ const testFiles = walk(path.join(root, 'tests'));
 const DYNAMIC_CLASSES = new Map([
   ['is-success', 'status lines add "is-" + tone (verify-code.js, account-marketing.js)'],
 ]);
-// Files browsers and the manifest ask for by fixed path, without a link in our pages.
-const CONVENTIONAL_FILES = new Set(['public/favicon.ico', 'public/apple-touch-icon.png']);
+// Files browsers, the manifest and our emails ask for by fixed path, without a link in our pages.
+const CONVENTIONAL_FILES = new Set(['public/favicon.ico', 'public/apple-touch-icon.png', 'public/img/app-poster.jpg']);
 
 const stripComments = text => text.replace(/\/\*[\s\S]*?\*\//g, '');
 const stripStrings = text => text.replace(/url\([^)]*\)|"[^"]*"|'[^']*'/g, '""');

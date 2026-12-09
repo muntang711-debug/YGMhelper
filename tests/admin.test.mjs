@@ -72,3 +72,14 @@ test('OTP enrollment requires an admin, confirms an app code, hides the seed aft
  assert.equal((await adminHandler(request('login',{method:'otp',code}),c.env)).status,401);
  t.mock.timers.tick(30000);const next=await totpCode(seed,Math.floor(Date.now()/30000));assert.equal((await adminHandler(request('login',{method:'otp',code:next}),c.env)).status,200);assert.equal((await adminHandler(request('login',{method:'otp',code:next}),c.env)).status,401);
 });
+test('member list shows marketing consent and grade, class and number only to administrators',async t=>{
+ const c=setup(t),now=Date.now();
+ c.db.prepare('INSERT INTO members (id,username,email,email_verified,password_hash,salt,consent_version,created_at,marketing_email,marketing_email_at,student_grade,student_class,student_number) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run('a-member','agreed','agreed@example.com',1,'h','s','test',now,1,now-1000,2,7,15);
+ c.db.prepare('INSERT INTO members (id,username,email,email_verified,password_hash,salt,consent_version,created_at) VALUES (?,?,?,?,?,?,?,?)').run('b-member','fresh','fresh@example.com',1,'h','s','test',now);
+ const denied=await adminHandler(request('members'),c.env);assert.equal(denied.status,401);assert(!(await denied.text()).includes('agreed@example.com'));
+ assert.equal((await adminHandler(request('members',undefined,{Cookie:'__Host-ygm_session='+'a'.repeat(64)}),c.env)).status,401);
+ const headers=await login(c),{members}=await (await adminHandler(request('members',undefined,headers),c.env)).json();
+ assert.deepEqual(members.map(({id,marketing_email,marketing_email_at,student_grade,student_class,student_number})=>({id,marketing_email,marketing_email_at,student_grade,student_class,student_number})),[
+  {id:'a-member',marketing_email:1,marketing_email_at:now-1000,student_grade:2,student_class:7,student_number:15},
+  {id:'b-member',marketing_email:0,marketing_email_at:null,student_grade:null,student_class:null,student_number:null}]);
+});

@@ -49,6 +49,10 @@
 /* phones: rows become a hairline list; members fold to one line and open in place */
 .admin-row-toggle { display: none; }
 @media (max-width: 760px) {
+  /* section chips stay on one line and scroll sideways, edge to edge */
+  .admin-tabs { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+  .admin-tabs::-webkit-scrollbar { display: none; }
+  .admin-tabs button:not(.auth-submit) { flex: none; }
   .admin-table-wrap { overflow: visible; }
   .admin-table-wrap table, .admin-table-wrap tbody { display: block; min-width: 0; }
   .admin-table-wrap thead { display: none; }

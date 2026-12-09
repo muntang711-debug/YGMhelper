@@ -304,8 +304,10 @@ body.modal-open { overflow: hidden; }
 .date-trigger svg, .select-trigger svg { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: var(--text-tertiary); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-base) var(--ease); }
 .date-trigger[aria-expanded="true"], .custom-select.is-open .select-trigger { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .date-trigger[aria-expanded="true"] svg, .custom-select.is-open .select-trigger svg { transform: rotate(180deg); }
+.select-trigger:disabled { opacity: .4; cursor: not-allowed; }
+.custom-select.is-empty .select-value { color: var(--text-tertiary); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
-  .date-trigger:hover, .select-trigger:hover { box-shadow: inset 0 0 0 1px var(--grey-300); }
+  .date-trigger:hover, .select-trigger:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--grey-300); }
 }
 
 /* ---------- Day steppers and today ----------

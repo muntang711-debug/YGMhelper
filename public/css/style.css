@@ -572,20 +572,11 @@ body.modal-open { overflow: hidden; }
 .allergen-dialog.is-closing .allergen-row { animation: none; opacity: 1; }
 
 /* ---------- Install dialog (install.js): reuses the allergen dialog shell ---------- */
-.allergen-dialog.install-dialog { padding-bottom: max(24px, env(safe-area-inset-bottom)); overflow-y: auto; word-break: keep-all; }
-.install-lead + .install-note { margin: 0 0 12px; }
-.install-app { display: flex; align-items: center; gap: 14px; padding: 4px 0 16px; }
-.install-app img { border-radius: 14px; box-shadow: 0 0 0 1px var(--line-subtle); }
-.install-app strong { display: block; font-size: 17px; font-weight: 600; }
-.install-app span { color: var(--text-tertiary); font-size: 14px; }
-.install-lead, .install-note { margin: 0 0 16px; color: var(--text-sub); font-size: 15px; line-height: 1.6; }
-.install-note { margin: 12px 0 0; font-size: 14px; color: var(--text-tertiary); }
-.install-steps { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.install-steps li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; border-radius: var(--radius-m); background: var(--bg); font-size: 15px; line-height: 1.5; }
-.install-steps b { font-weight: 600; }
-.install-step-number { flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: 13px; font-weight: 600; }
-.install-inline-icon { width: 18px; height: 18px; vertical-align: -3px; fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.install-primary { position: relative; width: 100%; min-height: 54px; border-radius: var(--radius-l); background: var(--accent); color: var(--accent-contrast); font: 600 17px/1 var(--font); cursor: pointer; }
+.allergen-dialog.install-dialog { padding-bottom: max(24px, env(safe-area-inset-bottom)); word-break: keep-all; }
+.install-text { margin: 0; color: var(--text-sub); font-size: 16px; line-height: 1.6; }
+.install-text b { color: var(--text); font-weight: 600; }
+.install-inline-icon { width: 18px; height: 18px; vertical-align: -3px; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.install-primary { position: relative; width: 100%; margin-top: 20px; min-height: 54px; border-radius: var(--radius-l); background: var(--accent); color: var(--accent-contrast); font: 600 17px/1 var(--font); cursor: pointer; }
 .install-primary::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press-overlay); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
 .install-primary:active::after { opacity: .5; }
 

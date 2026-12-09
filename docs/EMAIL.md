@@ -25,3 +25,12 @@ Cloudflare Email Routing은 Gmail과 같은 메일함 UI나 IMAP 서버를 제�
 이전 help 주소의 전달 규칙은 기존 메일 수신을 위해 유지하지만 화면과 발신 메일의 공개 문의 주소는 support로 통일한다.
 
 흐름 참고: https://clerk.com/docs/guides/configure/auth-strategies/sign-up-sign-in-options 및 https://developer.auth0.com/resources/labs/authentication/passwordless-with-email . 특정 서비스의 화면을 복제하지 않고 단계별 인증과 동일 브라우저 링크 확인 방식을 참고했다.
+
+## 광고 메일 (2026-12-09)
+
+- 대상: 이메일 인증을 마치고 광고성 정보 수신에 동의한 회원(`marketing_email=1`)만.
+- 표시: 제목 앞 `(광고)`, 본문에 전송자·연락처·동의 일자, 로그인 없이 쓰는 수신 거부 링크(한글·영문). `List-Unsubscribe`와 원클릭 POST 헤더도 붙인다.
+- 수신 거부: `/unsubscribe#t=<회원 id>.<HMAC>` 페이지 또는 `POST /api/auth/unsubscribe?t=…`. 처리하면 기존 수신 설정 결과 메일을 보낸다.
+- 비밀값 `MARKETING_UNSUBSCRIBE_KEY`(32자 이상)가 없으면 발송하지 않는다.
+- 발송: 관리자 화면 "광고 메일" 탭에서 두 번 눌러 10명씩 보낸다. 오전 8시~오후 9시 전(KST)에만 보내고, `campaign_sends`(0009 마이그레이션)에 먼저 기록해 같은 회원에게 두 번 가지 않는다.
+- 내용은 `src/campaign.js`의 `CAMPAIGN`. 새 캠페인은 `id`를 바꿔서 보낸다.

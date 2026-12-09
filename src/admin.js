@@ -3,6 +3,7 @@ import {readBounded,SECURITY_HEADERS} from './http.js';
 import {sessionCsrfValid} from './auth.js';
 import {decodeBase32,matchingTotpStep} from './totp.js';
 import QRCode from 'qrcode/lib/core/qrcode.js';
+import {CAMPAIGN,campaignStatus,sendCampaignBatch} from './campaign.js';
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 const hash=value=>hex(sha256(new TextEncoder().encode(value)));
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -36,7 +37,7 @@ function qrMatrix(uri){
 export async function adminHandler(request,env){
  const db=env.AUTH_DB;if(!db)return fail('관리자 저장소를 준비 중이에요.',503);
  const url=new URL(request.url),action=url.pathname.slice('/api/admin/'.length);
- if(!['session','login','issue-key','logout','members','member','ip-blocks','unblock-ip','audit','otp-setup','otp-confirm'].includes(action))return fail('경로를 찾을 수 없어요.',404);
+ if(!['session','login','issue-key','logout','members','member','ip-blocks','unblock-ip','audit','otp-setup','otp-confirm','campaign'].includes(action))return fail('경로를 찾을 수 없어요.',404);
  if(action==='session'&&request.method==='GET'){const s=await sessionOf(request,db);return reply({ok:true,authenticated:!!s,csrf:s?.csrf||null,otpEnabled:await otpEnabled(env,db)});}
  if(request.method==='GET'){
   if(!await sessionOf(request,db))return fail('관리자 로그인이 필요해요.',401);
@@ -49,6 +50,7 @@ export async function adminHandler(request,env){
    const r=await db.prepare('SELECT b.ip_hash,b.blocked_at,m.username FROM student_quiz_ip_blocks b LEFT JOIN members m ON m.id=b.member_id WHERE b.ip_hash>? ORDER BY b.ip_hash LIMIT 51').bind(cursor).all();
    const rows=r.results||[];return reply({ok:true,blocks:rows.slice(0,50),nextCursor:rows.length>50?rows[49].ip_hash:null});
   }
+  if(action==='campaign')return reply({ok:true,campaign:await campaignStatus(env,db)});
   if(action==='audit'){const r=await db.prepare('SELECT action,target,created_at FROM admin_audit ORDER BY id DESC LIMIT 50').all();return reply({ok:true,events:r.results||[]});}
   return fail('지원하지 않는 요청 방식이에요.',405);
  }
@@ -117,6 +119,16 @@ export async function adminHandler(request,env){
   if(body.action==='revoke-student')statements.push(db.prepare('UPDATE members SET student_verified_at=NULL WHERE id=?').bind(body.id));
   if(body.action==='revoke-sessions')statements.push(db.prepare('DELETE FROM member_sessions WHERE member_id=?').bind(body.id));
   statements.push(audit(db,body.action,body.id));await db.batch(statements);return reply({ok:true});
+ }
+ if(action==='campaign'){
+  // The body must name the campaign, so a stale page cannot send a different one.
+  if(body.campaign!==CAMPAIGN.id)return fail('보낼 메일을 확인해 주세요.');
+  const state=await campaignStatus(env,db);
+  if(!state.ready)return fail('수신 거부 키나 메일 발송 설정이 없어요.',503);
+  if(!state.windowOpen)return fail('광고 메일은 오전 8시부터 오후 9시 전까지만 보내요.',409);
+  const result=await sendCampaignBatch(env,db);
+  await audit(db,'campaign',`${CAMPAIGN.id}:${result.sent}`).run();
+  return reply({ok:true,...result,remaining:state.pending-result.sent});
  }
  if(action==='unblock-ip'){
   if(!validToken(body.ipHash))return fail('차단 정보를 확인해 주세요.');

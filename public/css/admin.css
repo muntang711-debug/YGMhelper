@@ -34,16 +34,43 @@
 
 /* table rows split by hairlines, numbers tabular */
 .admin-table-wrap { width: 100%; overflow-x: auto; border-radius: var(--radius-xl); box-shadow: inset 0 0 0 1px var(--line); }
-.admin-table-wrap table { width: 100%; min-width: 700px; border-collapse: collapse; text-align: left; font-size: 14px; font-variant-numeric: tabular-nums; }
-.admin-table-wrap th, .admin-table-wrap td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.admin-table-wrap table { width: 100%; min-width: 960px; border-collapse: collapse; text-align: left; font-size: 14px; font-variant-numeric: tabular-nums; }
+.admin-table-wrap th, .admin-table-wrap td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
 .admin-table-wrap th { color: var(--text-soft); font-size: 13px; font-weight: 600; background: var(--surface-muted); }
 .admin-table-wrap tr:last-child td { border-bottom: 0; }
-.admin-email { display: block; margin-top: 4px; color: var(--text-soft); font-size: 13px; overflow-wrap: anywhere; }
-.admin-row-actions { display: flex; gap: 8px; flex-wrap: wrap; min-width: 240px; }
+.admin-sub { display: block; margin-top: 4px; color: var(--text-soft); font-size: 13px; font-weight: 400; }
+.admin-empty { color: var(--text-soft); }
+.admin-row-actions { display: flex; gap: 8px; }
 .admin-pagination { display: flex; gap: 8px; margin-top: 16px; }
 
 .admin-campaign { max-width: 520px; padding: 20px 24px; border-radius: var(--radius-xl); box-shadow: inset 0 0 0 1px var(--line); }
 .admin-campaign p { margin: 8px 0 16px; color: var(--text-sub); font-size: 14px; }
+
+/* phones: rows become a hairline list; members fold to one line and open in place */
+.admin-row-toggle { display: none; }
+@media (max-width: 760px) {
+  .admin-table-wrap { overflow: visible; }
+  .admin-table-wrap table, .admin-table-wrap tbody { display: block; min-width: 0; }
+  .admin-table-wrap thead { display: none; }
+  .admin-table-wrap tr { display: block; padding: 0 16px; border-bottom: 1px solid var(--line); }
+  .admin-table-wrap tr:last-child { border-bottom: 0; }
+  .admin-table-wrap td { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: baseline; padding: 6px 0; border-bottom: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .admin-table-wrap td[data-label]::before { content: attr(data-label); grid-row: span 2; color: var(--text-soft); font-size: 13px; text-align: left; }
+  .admin-table-wrap td:first-child { display: block; padding: 14px 0; text-align: left; }
+  .admin-table-wrap td:first-child::before { content: none; }
+  .admin-table-wrap td:has(> .admin-row-actions) { display: block; padding: 10px 0 16px; }
+  .admin-row-actions { flex-wrap: wrap; }
+  .admin-row-actions button:not(.auth-submit) { flex: 1 1 auto; min-height: 40px; font-size: 14px; }
+  .admin-table-wrap tr:has(.admin-row-toggle) td:first-child { padding: 0; }
+  .admin-table-wrap tr:has(.admin-row-toggle):not(.is-open) td:not(:first-child) { display: none; }
+  .admin-identity { display: none; }
+  .admin-content button.admin-row-toggle { display: block; width: 100%; min-height: 0; padding: 14px 28px 14px 0; border-radius: 0; background: none; text-align: left; font-size: 15px; }
+  .admin-content button.admin-row-toggle::after { content: ""; position: absolute; top: 50%; right: 4px; width: 8px; height: 8px; border: solid var(--text-soft); border-width: 0 2px 2px 0; transform: translateY(-75%) rotate(45deg); transition: transform var(--dur-base) var(--ease); }
+  .admin-content button.admin-row-toggle[aria-expanded="true"]::after { transform: translateY(-25%) rotate(225deg); }
+  .admin-row-toggle strong { font-weight: 600; }
+  .admin-toggle-email { display: none; }
+  .is-open .admin-toggle-email { display: block; }
+}
 
 #admin-otp-setup { max-width: 440px; }
 #otp-qr { width: min(100%, 280px); margin: 20px 0; padding: 16px; border-radius: var(--radius-xl); background: #ffffff; box-shadow: inset 0 0 0 1px var(--line); }
@@ -52,7 +79,7 @@
 #otp-seed { width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: var(--radius-m); background: var(--surface-muted); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font: 500 15px/1.5 var(--font); font-variant-numeric: tabular-nums; }
 
 @media (hover: hover) and (pointer: fine) {
-  .admin-content button:not(.auth-submit):not(:disabled):not([aria-pressed="true"]):hover { background: var(--grey-200); color: var(--text); }
+  .admin-content button:not(.auth-submit):not(.admin-row-toggle):not(:disabled):not([aria-pressed="true"]):hover { background: var(--grey-200); color: var(--text); }
   .admin-methods button:not(.auth-submit):not(:disabled):not([aria-pressed="true"]):hover { background: transparent; }
 }
 .admin-content button:not(.auth-submit):not(:disabled):active { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, .06); }

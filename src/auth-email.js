@@ -73,7 +73,7 @@ export function renderMarketingEmail(agreed,at) {
 export function renderCampaignEmail(campaign,{agreedAt,unsubscribeUrl}) {
  if(!campaign.subject.startsWith('(광고)'))throw Error('Promotional subject must start with (광고)');
  const url=escapeHtml(unsubscribeUrl),link=escapeHtml(campaign.link),agreed=kstDate(agreedAt);
- const notice=[`${agreed}에 광고성 정보 수신에 동의해 주셔서 보내 드리는 메일이에요.`,'전송자: YGMhelper · 연락처 support@ygmhelper.xyz'];
+ const notice=[`${agreed}에 광고성 정보 수신에 동의해 주셔서 보내 드리는 메일이에요.`,'전송자: YGMhelper (운영자 이상혁) · 연락처 support@ygmhelper.xyz'];
  const refuse='더 받고 싶지 않다면 아래 링크를 눌러 주세요. 로그인하지 않아도 바로 수신 거부돼요.';
  const text=`YGMhelper\n\n${campaign.title}\n\n${campaign.paragraphs.join('\n\n')}\n\n${campaign.steps.map((s,i)=>`${i+1}. ${s}`).join('\n')}\n\n${campaign.button}: ${campaign.link}\n\n${notice.join('\n')}\n${refuse}\n수신 거부(Unsubscribe): ${unsubscribeUrl}`;
  const p=t=>`<p style="margin:0 0 12px;color:${C.sub};font-size:15px;line-height:1.6;">${escapeHtml(t)}</p>`;

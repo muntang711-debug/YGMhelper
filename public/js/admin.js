@@ -46,11 +46,27 @@ $('#admin-login-form').addEventListener('submit',async event=>{
 });
 function node(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
 function time(value){return new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Seoul'}).format(new Date(Number(value)));}
+function day(value){return new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeZone:'Asia/Seoul'}).format(new Date(Number(value)));}
 function table(headers){const wrap=node('div',undefined,'admin-table-wrap'),table=node('table'),head=node('thead'),row=node('tr');headers.forEach(text=>{const th=node('th',text);th.scope='col';row.append(th);});head.append(row);table.append(head);const body=node('tbody');table.append(body);wrap.append(table);$('#admin-list').replaceChildren(wrap);return body;}
+// Narrow screens show each row as a card, so every cell carries its column name.
+function label(body){const names=[...body.parentNode.tHead.rows[0].cells].map(th=>th.textContent);for(const row of body.rows)for(const cell of row.cells)if(cell.colSpan===1&&!cell.querySelector('.admin-row-actions'))cell.dataset.label=names[cell.cellIndex];}
 function button(label,task){const el=node('button',label);el.type='button';el.addEventListener('click',()=>{void perform(el,task);});return el;}
 async function perform(button,task){
  if(busy)return;busy=true;button.disabled=true;status('처리하고 있어요.');
  try{await task();busy=false;await load();status('처리했어요.');}catch(error){status(error.message,true);}finally{busy=false;if(button.isConnected)button.disabled=false;}
+}
+function profile(member){return [[member.student_grade,'학년'],[member.student_class,'반'],[member.student_number,'번']].filter(([value])=>value!=null).map(([value,unit])=>value+unit).join(' ');}
+// On phones a member is one line; tapping the name opens the rest of the row in place.
+function toggle(member,row){
+ const el=node('button',undefined,'admin-row-toggle');el.type='button';el.setAttribute('aria-expanded','false');
+ el.append(node('strong',member.username),node('span',(profile(member)||'학년·반·번호 미입력')+' · 학생 '+(member.student_verified_at?'인증':'미인증'),'admin-sub'),node('span',member.email||'','admin-sub admin-toggle-email'));
+ el.addEventListener('click',()=>{const open=!row.classList.contains('is-open');row.classList.toggle('is-open',open);el.setAttribute('aria-expanded',String(open));});
+ return el;
+}
+function marketing(member){
+ const cell=node('td');cell.append(node('span',member.marketing_email?'동의':'미동의',member.marketing_email?undefined:'admin-empty'));
+ if(member.marketing_email_at!=null)cell.append(node('span',(member.marketing_email?'동의일 ':'철회일 ')+day(member.marketing_email_at),'admin-sub'));
+ return cell;
 }
 // Promotional mail: the first press arms the button, the second sends batch after batch until no one is left.
 function renderCampaign(c){
@@ -67,21 +83,23 @@ function renderCampaign(c){
  $('#admin-list').replaceChildren(box);
 }
 function renderMembers(data){
- const body=table(['아이디 / 이메일','가입일','이메일 인증','학생 인증','인증 시도','관리']);
- for(const member of data.members){const row=node('tr'),identity=node('td');identity.append(node('strong',member.username),node('span',member.email||'', 'admin-email'));row.append(identity,node('td',time(member.created_at)),node('td',member.email_verified?'완료':'미인증'),node('td',member.student_verified_at?'완료':'미인증'),node('td',`${member.student_quiz_attempts} / 5`));const actions=node('td',undefined,'admin-row-actions');
+ const body=table(['아이디 / 이메일','가입일','이메일 인증','학생 인증','학년·반·번호','마케팅 수신','인증 시도','관리']);
+ for(const member of data.members){const row=node('tr'),identity=node('td'),about=node('div',undefined,'admin-identity'),grade=profile(member);about.append(node('strong',member.username),node('span',member.email||'','admin-sub'));identity.append(about,toggle(member,row));row.append(identity,node('td',time(member.created_at)),node('td',member.email_verified?'완료':'미인증'),node('td',member.student_verified_at?'완료':'미인증'),grade?node('td',grade):node('td','미입력','admin-empty'),marketing(member),node('td',`${member.student_quiz_attempts} / 5`));const actions=node('div',undefined,'admin-row-actions');
   for(const [label,action] of [['시도 초기화','reset-attempts'],[member.student_verified_at?'학생 인증 해제':'학생 인증 처리',member.student_verified_at?'revoke-student':'verify-student'],['세션 종료','revoke-sessions']])actions.append(button(label,()=>api('member',{id:member.id,action})));
-  row.append(actions);body.append(row);
+  const cell=node('td');cell.append(actions);row.append(cell);body.append(row);
  }
- if(!data.members.length){const row=node('tr'),cell=node('td','회원이 없어요.');cell.colSpan=6;row.append(cell);body.append(row);}
+ if(!data.members.length){const row=node('tr'),cell=node('td','회원이 없어요.');cell.colSpan=8;row.append(cell);body.append(row);}
+ label(body);
 }
 function renderBlocks(data){
  const body=table(['차단 식별자','관련 회원','차단 시각','관리']);
- for(const block of data.blocks){const row=node('tr'),actions=node('td');actions.append(button('차단 해제',()=>api('unblock-ip',{ipHash:block.ip_hash})));row.append(node('td',block.ip_hash.slice(0,12)),node('td',block.username||'기록이 없어요'),node('td',time(block.blocked_at)),actions);body.append(row);}
+ for(const block of data.blocks){const row=node('tr'),actions=node('td'),wrap=node('div',undefined,'admin-row-actions');wrap.append(button('차단 해제',()=>api('unblock-ip',{ipHash:block.ip_hash})));actions.append(wrap);row.append(node('td',block.ip_hash.slice(0,12)),node('td',block.username||'기록이 없어요'),node('td',time(block.blocked_at)),actions);body.append(row);}
  const note=node('p','IP 원문은 저장하지 않아요. 회원의 인증 기회도 복구하려면 회원 탭에서 시도를 초기화해 주세요.','admin-note');$('#admin-list').append(note);
  if(!data.blocks.length){const row=node('tr'),cell=node('td','차단된 IP가 없어요.');cell.colSpan=4;row.append(cell);body.append(row);}
+ label(body);
 }
 const actionNames={'issue-key':'일회용 키 전달',login:'관리자 로그인','reset-attempts':'인증 시도 초기화','verify-student':'학생 인증 처리','revoke-student':'학생 인증 해제','revoke-sessions':'회원 세션 종료','unblock-ip':'IP 차단 해제','otp-enabled':'OTP 등록'};
-function renderAudit(data){const body=table(['작업','대상','시각']);for(const item of data.events){const row=node('tr');row.append(node('td',actionNames[item.action]||item.action),node('td',item.target),node('td',time(item.created_at)));body.append(row);}}
+function renderAudit(data){const body=table(['작업','대상','시각']);for(const item of data.events){const row=node('tr');row.append(node('td',actionNames[item.action]||item.action),node('td',item.target),node('td',time(item.created_at)));body.append(row);}label(body);}
 async function load(){
  if(busy||!csrf)return;busy=true;status('불러오고 있어요.');clearEnrollment();$('#admin-list').replaceChildren();$('#admin-otp-setup').hidden=section!=='otp';$('.admin-pagination').hidden=section==='otp'||section==='campaign';
  try{if(section==='otp'){const data=await api('session');otpEnabled=data.otpEnabled;$('#admin-otp-state').textContent=otpEnabled?'OTP가 등록되어 있어요.':'인증 앱에 QR 코드를 등록한 뒤 6자리 번호로 확인해 주세요.';$('#otp-reveal').hidden=otpEnabled;}

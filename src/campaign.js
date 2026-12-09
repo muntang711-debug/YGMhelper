@@ -4,14 +4,14 @@ import {renderCampaignEmail} from './auth-email.js';
 
 export const CAMPAIGN={
  id:'app-install-2026-12',
- subject:'(광고) YGMhelper를 이제 앱으로 쓸 수 있어요',
- preview:'홈 화면에서 바로 오늘 급식과 시간표를 열어 보세요',
- title:'YGMhelper를 이제 앱으로 쓸 수 있어요',
+ subject:'(광고) 이제 YGMhelper를 홈 화면에 깔 수 있어요',
+ preview:'급식 보려고 주소 칠 필요 없어요',
+ title:'이제 홈 화면에 깔 수 있어요',
  image:'https://ygmhelper.xyz/img/app-poster.jpg',
  imageAlt:'YGMhelper 앱 설치 안내 포스터',
- paragraphs:['홈 화면에 YGMhelper를 설치하면 브라우저를 열고 주소를 입력하지 않아도 오늘 급식과 시간표를 바로 볼 수 있어요.','설치는 무료이고 몇 초면 끝나요. 휴대폰과 컴퓨터 모두 쓸 수 있어요.'],
- steps:['ygmhelper.xyz에 접속해요.','오른쪽 위 로그인 옆의 다운로드 아이콘을 눌러요.','안내에 따라 설치를 누르면 끝이에요.'],
- button:'앱 설치하러 가기',
+ paragraphs:['아침마다 급식 보려고 주소 치고 들어오셨죠? 이제 홈 화면에 아이콘 하나 깔아 두면 눌러서 바로 열 수 있어요.','폰이랑 컴퓨터 둘 다 돼요.'],
+ steps:['ygmhelper.xyz에 들어가요.','위쪽 로그인 버튼 옆 다운로드 아이콘을 눌러요.','설명 보고 설치를 누르면 끝이에요.'],
+ button:'설치하러 가기',
  link:'https://ygmhelper.xyz/'
 };
 const BATCH=10;

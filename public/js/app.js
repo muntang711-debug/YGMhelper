@@ -1,5 +1,6 @@
 import { civilDate, kstToday, timetableDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, reloadKeepingView, takeKeptView } from "./common.js";
 import { mountTabPill } from "./tab-pill.js";
+import { closeSelects, setupSelect } from "./custom-select.js";
 
 (() => {
   "use strict";
@@ -143,17 +144,6 @@ import { mountTabPill } from "./tab-pill.js";
     state.calendarOpen = false;
     state.calendarDraftDate = new Date(state.date);
     if (restoreFocus) els.dateControl.querySelector(".date-trigger")?.focus();
-  }
-
-  function closeSelects(except = null) {
-    document.querySelectorAll(".custom-select.is-open").forEach((node) => {
-      if (node !== except) {
-        const restoreFocus = node.contains(document.activeElement);
-        node.classList.remove("is-open");
-        node.querySelector(".select-trigger")?.setAttribute("aria-expanded", "false");
-        if (restoreFocus) node.querySelector(".select-trigger")?.focus();
-      }
-    });
   }
 
   function closeFloatingMenus() {
@@ -407,119 +397,6 @@ import { mountTabPill } from "./tab-pill.js";
     document.getElementById("date-today")?.addEventListener("click", () => goToDate(kstToday()));
     document.getElementById("date-prev")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, -1)));
     document.getElementById("date-next")?.addEventListener("click", () => goToDate(stepSchoolDay(state.date, 1)));
-  }
-
-  function setupSelect(name, initialOptions, defaultValue, onChange) {
-    const root = document.querySelector(`[data-select="${name}"]`);
-    const trigger = root.querySelector(".select-trigger");
-    const value = root.querySelector(".select-value");
-    const menu = root.querySelector(".select-menu");
-    menu.id = `${name}-options`;
-    menu.setAttribute("aria-label", name === "grade" ? "학년" : name === "teacher" ? "선생님" : "반");
-    trigger.setAttribute("aria-controls", menu.id);
-    let options = [...initialOptions];
-    let current = options.some((option) => option.value === defaultValue)
-      ? defaultValue
-      : (options[0]?.value || "");
-    let disabled = false;
-
-    function renderOptions() {
-      menu.innerHTML = options.map((option, index) => `
-        <button
-          class="select-option${option.value === current ? " is-selected" : ""}"
-          style="--option-index:${index}"
-          type="button"
-          role="option"
-          aria-selected="${option.value === current}"
-          tabindex="${option.value === current ? "0" : "-1"}"
-          data-value="${escapeHtml(option.value)}"
-        >${escapeHtml(option.label)}</button>`).join("");
-
-      value.textContent = options.find((option) => option.value === current)?.label ?? "";
-      trigger.disabled = disabled;
-      trigger.setAttribute("aria-disabled", String(disabled));
-      trigger.setAttribute("aria-label", `${name === "grade" ? "학년" : name === "teacher" ? "선생님" : "반"} 선택, ${value.textContent}`);
-    }
-
-    function openAndFocus(index) {
-      if (disabled) return;
-      closeDatePicker(); closeSelects(root);
-      root.classList.add("is-open"); trigger.setAttribute("aria-expanded", "true");
-      const buttons = menu.querySelectorAll(".select-option");
-      const selected = options.findIndex(option => option.value === current);
-      buttons[Math.max(0, Math.min(buttons.length - 1, index ?? selected))]?.focus();
-    }
-
-    root.addEventListener("keydown", event => {
-      if (event.key === "Escape") {
-        event.preventDefault(); closeSelects(); trigger.focus(); return;
-      }
-      const buttons = Array.from(menu.querySelectorAll(".select-option"));
-      const index = buttons.indexOf(document.activeElement);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        openAndFocus(index < 0 ? undefined : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length);
-      } else if (index >= 0 && (event.key === "Home" || event.key === "End")) {
-        event.preventDefault(); openAndFocus(event.key === "Home" ? 0 : buttons.length - 1);
-      }
-    });
-
-    trigger.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (disabled) return;
-
-      closeDatePicker();
-      const isOpen = root.classList.contains("is-open");
-      closeSelects(root);
-
-      if (isOpen) {
-        root.classList.remove("is-open");
-        trigger.setAttribute("aria-expanded", "false");
-      } else {
-        openAndFocus();
-      }
-    });
-
-    menu.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (disabled) return;
-
-      const option = event.target.closest(".select-option");
-      if (!option) return;
-
-      current = option.dataset.value;
-      root.classList.remove("is-open");
-      trigger.setAttribute("aria-expanded", "false");
-      renderOptions();
-      trigger.focus();
-      onChange(current);
-    });
-
-    renderOptions();
-
-    return {
-      get: () => current,
-      set: (next) => {
-        current = next;
-        renderOptions();
-      },
-      setOptions: (nextOptions, preferredValue = current) => {
-        options = [...nextOptions];
-        current = options.some((option) => option.value === preferredValue)
-          ? preferredValue
-          : (options[0]?.value || "");
-        renderOptions();
-      },
-      setDisabled: (next) => {
-        disabled = Boolean(next);
-        root.classList.toggle("is-disabled", disabled);
-        if (disabled) {
-          root.classList.remove("is-open");
-          trigger.setAttribute("aria-expanded", "false");
-        }
-        renderOptions();
-      }
-    };
   }
 
   async function fetchJson(url, options = {}) {
@@ -1053,11 +930,12 @@ import { mountTabPill } from "./tab-pill.js";
       } finally { button.disabled = false; button.removeAttribute("aria-busy"); }
     }));
 
-    gradeSelect = setupSelect(
-      "grade",
-      [1, 2, 3].map((value) => ({ value: String(value), label: `${value}학년` })),
-      state.grade,
-      (value) => {
+    gradeSelect = setupSelect(document.querySelector('[data-select="grade"]'), {
+      label: "학년",
+      options: [1, 2, 3].map((value) => ({ value: String(value), label: `${value}학년` })),
+      value: state.grade,
+      onOpen: closeDatePicker,
+      onChange: (value) => {
         state.grade = value;
         storage.setItem("ygmhelper-grade", value);
 
@@ -1074,9 +952,9 @@ import { mountTabPill } from "./tab-pill.js";
 
         loadTimetable();
       }
-    );
+    });
 
-    teacherSelect = setupSelect("teacher",[],"",value=>{state.teacherId=value;void loadTimetable();});
+    teacherSelect = setupSelect(document.querySelector('[data-select="teacher"]'), {label: "선생님", options: [], value: "", onOpen: closeDatePicker, onChange: value=>{state.teacherId=value;void loadTimetable();}});
     document.querySelectorAll('[data-timetable-mode]').forEach(button=>button.addEventListener('click',()=>{
       if(button.disabled||state.timetableMode===button.dataset.timetableMode)return;
       state.timetableMode=button.dataset.timetableMode;closeSelects();requests.cancel('timetable');
@@ -1099,19 +977,20 @@ import { mountTabPill } from "./tab-pill.js";
     window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있어요';if(event.detail.signedIn===false&&lockToGuestClass())void loadTimetable();});
     const cachedInitialClasses = readCachedClassOptions();
 
-    classSelect = setupSelect(
-      "class",
-      cachedInitialClasses.length
+    classSelect = setupSelect(document.querySelector('[data-select="class"]'), {
+      label: "반",
+      options: cachedInitialClasses.length
         ? classOptionsFromValues(cachedInitialClasses)
         : [{ value: state.className, label: `${state.className}반` }],
-      state.className,
-      (value) => {
+      value: state.className,
+      onOpen: closeDatePicker,
+      onChange: (value) => {
         if (!value) return;
         state.className = value;
         storage.setItem("ygmhelper-class", value);
         loadTimetable();
       }
-    );
+    });
 
     els.mobileSwitch.querySelectorAll(".nav-item").forEach((button) => {
       button.addEventListener("click", (event) => {

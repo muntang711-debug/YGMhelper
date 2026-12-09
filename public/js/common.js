@@ -1,5 +1,8 @@
 const DAY_MS = 86_400_000;
 
+// Classes per grade at the school. The account page offers these and the server accepts only these.
+export const CLASS_COUNTS = {1: 6, 2: 8, 3: 7};
+
 export function civilDate(year, month, day = 1) {
   return new Date(Date.UTC(year, month, day));
 }

@@ -330,11 +330,11 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .student-profile h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 .profile-note { margin: 0 0 12px; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
 .profile-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.profile-fields label { display: grid; gap: 6px; color: var(--text-sub); font-size: 13px; font-weight: 600; }
-.profile-fields select, .profile-fields input { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-m); background: var(--surface-muted); color: var(--text); font: 500 16px/1.25 var(--font); }
-.profile-fields select:focus-visible, .profile-fields input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.profile-field { display: grid; gap: 6px; min-width: 0; color: var(--text-sub); font-size: 13px; font-weight: 600; }
+.profile-field .select-trigger { width: 100%; min-width: 0; min-height: 44px; }
+.profile-field .select-menu { left: 0; right: auto; }
 .profile-save { width: 100%; min-height: 44px; margin-top: 12px; border-radius: var(--radius-m); background: var(--accent); color: var(--accent-contrast, #fff); font: 600 15px/1.25 var(--font); cursor: pointer; }
-.profile-save:disabled { opacity: .5; cursor: progress; }
+.profile-save:disabled { opacity: .4; cursor: not-allowed; }
 .profile-status { margin: 10px 0 0; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
 .profile-status:empty { display: none; }
 .profile-status.is-success { color: var(--success-text, var(--text-sub)); }

@@ -3,6 +3,7 @@ import {sha256} from '@noble/hashes/sha2.js';
 import {readBounded, SECURITY_HEADERS} from './http.js';
 import {renderAuthEmail, renderMarketingEmail} from './auth-email.js';
 import {unsubscribeMember} from './campaign.js';
+import {CLASS_COUNTS} from '../public/js/common.js';
 
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
@@ -140,7 +141,7 @@ export async function authHandler(request,env,ctx) {
   if(!isVerifiedStudent(session))return fail('학생 인증 후 입력할 수 있어요.',403);
   const grade=body.grade,klass=body.class,number=body.number;
   if(!Number.isInteger(grade)||grade<1||grade>3)return fail('학년을 확인해 주세요.',400,'grade');
-  if(!Number.isInteger(klass)||klass<1||klass>20)return fail('반을 확인해 주세요.',400,'class');
+  if(!Number.isInteger(klass)||klass<1||klass>CLASS_COUNTS[grade])return fail('반을 확인해 주세요.',400,'class');
   if(!Number.isInteger(number)||number<1||number>50)return fail('번호를 확인해 주세요.',400,'number');
   if(!await limit(env,'profile:'+session.id,20))return fail('잠시 후 다시 시도해 주세요.',429);
   await env.DB.prepare('UPDATE members SET student_grade=?,student_class=?,student_number=? WHERE id=?').bind(grade,klass,number,session.id).run();

@@ -1,14 +1,41 @@
 // Grade, class and number on the account page. Shown only to verified students; the timetable
-// opens on the saved grade and class.
+// opens on the saved grade and class. Each step unlocks only after the one before it is chosen.
+import { CLASS_COUNTS } from "./common.js";
+import { closeSelects, setupSelect } from "./custom-select.js";
+
 const box = document.getElementById("student-profile");
-const grade = document.getElementById("profile-grade");
-const klass = document.getElementById("profile-class");
-const number = document.getElementById("profile-number");
 const save = document.getElementById("profile-save");
 const status = document.getElementById("profile-status");
 let csrf = null;
 
 const say = (text, tone = "") => { status.textContent = text; status.className = "profile-status" + (tone ? " is-" + tone : ""); };
+const range = (count, unit) => Array.from({length: count}, (_, i) => ({value: String(i + 1), label: i + 1 + unit}));
+const NUMBERS = range(50, "번");
+
+function sync() {
+  const grade = gradeSelect.get(), klass = classSelect.get();
+  classSelect.setDisabled(!grade);
+  numberSelect.setDisabled(!klass);
+  save.disabled = !(grade && klass && numberSelect.get());
+}
+
+// Moves on to the next step, opening it when it is still empty.
+function next(select) {
+  sync();
+  if (!select.get()) select.open();
+}
+
+const field = name => box.querySelector(`[data-select="profile-${name}"]`);
+const numberSelect = setupSelect(field("number"), {label: "번호", options: NUMBERS, value: "", placeholder: "선택", onChange: sync});
+const classSelect = setupSelect(field("class"), {label: "반", options: [], value: "", placeholder: "선택", onChange: () => next(numberSelect)});
+const gradeSelect = setupSelect(field("grade"), {label: "학년", options: range(3, "학년"), value: "", placeholder: "선택", onChange: grade => {
+  classSelect.setOptions(range(CLASS_COUNTS[grade], "반"));
+  if (!classSelect.get()) numberSelect.set("");
+  next(classSelect);
+}});
+sync();
+
+document.addEventListener("click", event => { if (!event.target.closest(".custom-select")) closeSelects(); });
 
 async function load() {
   try {
@@ -17,17 +44,24 @@ async function load() {
     if (!r.ok || !b.user?.studentVerified) return;
     csrf = b.csrf;
     const profile = b.user.studentProfile;
-    if (profile) { grade.value = String(profile.grade); klass.value = String(profile.class); number.value = String(profile.number); }
+    if (profile && CLASS_COUNTS[profile.grade]) {
+      gradeSelect.set(String(profile.grade));
+      classSelect.setOptions(range(CLASS_COUNTS[profile.grade], "반"), String(profile.class));
+      if (classSelect.get()) numberSelect.set(String(profile.number));
+      sync();
+    }
     box.hidden = false;
     // Right after verification the page opens here, so the student enters it straight away.
-    if (location.hash === "#student-profile") { box.scrollIntoView({block: "center"}); (profile ? save : klass).focus(); if (!profile) say("학년·반·번호를 입력하면 시간표가 내 반으로 열려요."); }
+    if (location.hash === "#student-profile") {
+      box.scrollIntoView({block: "center"});
+      if (profile) save.focus();
+      else { field("grade").querySelector(".select-trigger").focus(); say("학년·반·번호를 고르면 시간표가 내 반으로 열려요."); }
+    }
   } catch {}
 }
 
-save?.addEventListener("click", async () => {
-  const body = {grade: Number(grade.value), class: Number(klass.value), number: Number(number.value)};
-  if (!Number.isInteger(body.class) || body.class < 1 || body.class > 20) { say("반을 1~20 사이로 입력해 주세요.", "error"); klass.focus(); return; }
-  if (!Number.isInteger(body.number) || body.number < 1 || body.number > 50) { say("번호를 1~50 사이로 입력해 주세요.", "error"); number.focus(); return; }
+save.addEventListener("click", async () => {
+  const body = {grade: Number(gradeSelect.get()), class: Number(classSelect.get()), number: Number(numberSelect.get())};
   save.disabled = true; say("저장하고 있어요.");
   try {
     const r = await fetch("/api/auth/student-profile", {method: "POST", credentials: "same-origin", cache: "no-store", headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf || ""}, body: JSON.stringify(body)});
@@ -36,7 +70,7 @@ save?.addEventListener("click", async () => {
     say(`${b.studentProfile.grade}학년 ${b.studentProfile.class}반 ${b.studentProfile.number}번으로 저장했어요.`, "success");
   } catch (error) {
     say(error.message || "저장하지 못했어요. 잠시 후 다시 시도해 주세요.", "error");
-  } finally { save.disabled = false; }
+  } finally { sync(); }
 });
 
-if (box) void load();
+void load();

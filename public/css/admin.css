@@ -42,6 +42,9 @@
 .admin-row-actions { display: flex; gap: 8px; flex-wrap: wrap; min-width: 240px; }
 .admin-pagination { display: flex; gap: 8px; margin-top: 16px; }
 
+.admin-campaign { max-width: 520px; padding: 20px 24px; border-radius: var(--radius-xl); box-shadow: inset 0 0 0 1px var(--line); }
+.admin-campaign p { margin: 8px 0 16px; color: var(--text-sub); font-size: 14px; }
+
 #admin-otp-setup { max-width: 440px; }
 #otp-qr { width: min(100%, 280px); margin: 20px 0; padding: 16px; border-radius: var(--radius-xl); background: #ffffff; box-shadow: inset 0 0 0 1px var(--line); }
 #otp-qr svg { width: 100%; height: auto; display: block; }

@@ -2,6 +2,7 @@ import {pbkdf2Async} from '@noble/hashes/pbkdf2.js';
 import {sha256} from '@noble/hashes/sha2.js';
 import {readBounded, SECURITY_HEADERS} from './http.js';
 import {renderAuthEmail, renderMarketingEmail} from './auth-email.js';
+import {unsubscribeMember} from './campaign.js';
 
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
@@ -111,6 +112,18 @@ export async function authHandler(request,env,ctx) {
  if(action==='verify-status'&&request.method==='GET'){
   const pending=await pendingVerification(request,env);
   return reply({ok:true,pending:!!pending,expired:!!pending&&pending.expires_at<=Date.now(),email:pending?maskEmail(pending.email):null,resendAt:pending?pending.issued_at+60000:null});
+ }
+ // Unsubscribe link in promotional mail. The signed token in the query is the only credential, so it works
+ // without a login and from mail apps' one-click POST (RFC 8058), which come from another origin.
+ if(action==='unsubscribe'){
+  if(request.method!=='POST')return fail('지원하지 않는 요청 방식이에요.',405);
+  if(!await limit(env,'unsubscribe:'+(request.headers.get('CF-Connecting-IP')||'local'),30))return fail('잠시 후 다시 시도해 주세요.',429);
+  const id=await unsubscribeMember(env,url.searchParams.get('t'));
+  if(!id)return fail('수신 거부 링크가 올바르지 않아요. 계정 관리에서 끌 수 있어요.');
+  const now=Date.now();
+  const row=await env.DB.prepare('UPDATE members SET marketing_email=0,marketing_email_at=? WHERE id=? AND marketing_email=1 RETURNING email').bind(now,id).first();
+  if(row)await defer(ctx,marketingMail(env,row.email,false,now));
+  return reply({ok:true});
  }
  if(!['signup','login','logout','delete','verify','verify-code','resend-code','forgot','reset','resend','student-verify','marketing','student-profile'].includes(action))return fail('경로를 찾을 수 없어요.',404);
  if(request.method!=='POST')return fail('지원하지 않는 요청 방식이에요.',405);

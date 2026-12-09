@@ -52,6 +52,20 @@ async function perform(button,task){
  if(busy)return;busy=true;button.disabled=true;status('처리하고 있어요.');
  try{await task();busy=false;await load();status('처리했어요.');}catch(error){status(error.message,true);}finally{busy=false;if(button.isConnected)button.disabled=false;}
 }
+// Promotional mail: the first press arms the button, the second sends batch after batch until no one is left.
+function renderCampaign(c){
+ const box=node('div',undefined,'admin-campaign');
+ box.append(node('strong',c.subject),node('p',`보낼 사람 ${c.pending}명 · 보낸 사람 ${c.sent}명`),node('p',!c.ready?'수신 거부 키나 메일 발송 설정이 없어 보낼 수 없어요.':!c.windowOpen?'광고 메일은 오전 8시부터 오후 9시 전까지만 보낼 수 있어요.':'마케팅 수신에 동의한 회원에게만 보내요.','admin-note'));
+ if(c.ready&&c.windowOpen&&c.pending>0){
+  const send=node('button',`${c.pending}명에게 보내기`);send.type='button';
+  send.addEventListener('click',()=>{
+   if(!send.dataset.armed){send.dataset.armed='1';send.textContent=`한 번 더 누르면 ${c.pending}명에게 보내요`;return;}
+   void perform(send,async()=>{let left;do{const r=await api('campaign',{campaign:c.id});if(r.failed)throw new Error(`${r.sent}명에게 보낸 뒤 발송이 실패했어요. 잠시 후 다시 시도해 주세요.`);left=r.remaining;status(`보내고 있어요. ${left}명 남았어요.`);}while(left>0);});
+  });
+  box.append(send);
+ }
+ $('#admin-list').replaceChildren(box);
+}
 function renderMembers(data){
  const body=table(['아이디 / 이메일','가입일','이메일 인증','학생 인증','인증 시도','관리']);
  for(const member of data.members){const row=node('tr'),identity=node('td');identity.append(node('strong',member.username),node('span',member.email||'', 'admin-email'));row.append(identity,node('td',time(member.created_at)),node('td',member.email_verified?'완료':'미인증'),node('td',member.student_verified_at?'완료':'미인증'),node('td',`${member.student_quiz_attempts} / 5`));const actions=node('td',undefined,'admin-row-actions');
@@ -69,9 +83,9 @@ function renderBlocks(data){
 const actionNames={'issue-key':'일회용 키 전달',login:'관리자 로그인','reset-attempts':'인증 시도 초기화','verify-student':'학생 인증 처리','revoke-student':'학생 인증 해제','revoke-sessions':'회원 세션 종료','unblock-ip':'IP 차단 해제','otp-enabled':'OTP 등록'};
 function renderAudit(data){const body=table(['작업','대상','시각']);for(const item of data.events){const row=node('tr');row.append(node('td',actionNames[item.action]||item.action),node('td',item.target),node('td',time(item.created_at)));body.append(row);}}
 async function load(){
- if(busy||!csrf)return;busy=true;status('불러오고 있어요.');clearEnrollment();$('#admin-list').replaceChildren();$('#admin-otp-setup').hidden=section!=='otp';$('.admin-pagination').hidden=section==='otp';
+ if(busy||!csrf)return;busy=true;status('불러오고 있어요.');clearEnrollment();$('#admin-list').replaceChildren();$('#admin-otp-setup').hidden=section!=='otp';$('.admin-pagination').hidden=section==='otp'||section==='campaign';
  try{if(section==='otp'){const data=await api('session');otpEnabled=data.otpEnabled;$('#admin-otp-state').textContent=otpEnabled?'OTP가 등록되어 있어요.':'인증 앱에 QR 코드를 등록한 뒤 6자리 번호로 확인해 주세요.';$('#otp-reveal').hidden=otpEnabled;}
- else{const data=await api(section+(cursor?'?cursor='+encodeURIComponent(cursor):''));nextCursor=data.nextCursor;$('#admin-next').hidden=!nextCursor;if(section==='members')renderMembers(data);else if(section==='ip-blocks')renderBlocks(data);else renderAudit(data);}status('');}
+ else{const data=await api(section+(cursor?'?cursor='+encodeURIComponent(cursor):''));nextCursor=data.nextCursor;$('#admin-next').hidden=!nextCursor;if(section==='members')renderMembers(data);else if(section==='campaign')renderCampaign(data.campaign);else if(section==='ip-blocks')renderBlocks(data);else renderAudit(data);}status('');}
  catch(error){status(error.message,true);}finally{busy=false;}
 }
 document.querySelectorAll('[data-section]').forEach(button=>button.addEventListener('click',()=>{if(busy)return;section=button.dataset.section;cursor='';document.querySelectorAll('[data-section]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));void load();}));

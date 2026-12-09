@@ -10,7 +10,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/css/style.css?v=20261109-layout">
   <link rel="stylesheet" href="/css/auth.css?v=20261110-hover">
-  <link rel="stylesheet" href="/css/admin.css?v=20261110-hover">
+  <link rel="stylesheet" href="/css/admin.css?v=20261209-campaign">
 </head>
 <body class="auth-page">
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -40,7 +40,7 @@
           <p class="admin-note">일회용 키는 한 번만 사용할 수 있어요. OTP는 첫 로그인 후 등록할 수 있어요.</p>
         </section>
         <section id="admin-workspace" hidden>
-          <nav class="admin-tabs" aria-label="관리 항목"><button type="button" data-section="members" aria-pressed="true">회원</button><button type="button" data-section="ip-blocks" aria-pressed="false">IP 차단</button><button type="button" data-section="audit" aria-pressed="false">작업 기록</button><button type="button" data-section="otp" aria-pressed="false">OTP 등록</button></nav>
+          <nav class="admin-tabs" aria-label="관리 항목"><button type="button" data-section="members" aria-pressed="true">회원</button><button type="button" data-section="ip-blocks" aria-pressed="false">IP 차단</button><button type="button" data-section="campaign" aria-pressed="false">광고 메일</button><button type="button" data-section="audit" aria-pressed="false">작업 기록</button><button type="button" data-section="otp" aria-pressed="false">OTP 등록</button></nav>
           <p id="admin-status" class="admin-status" role="status"></p>
           <div id="admin-list"></div>
           <div class="admin-pagination"><button id="admin-refresh" type="button">목록 새로고침</button><button id="admin-next" type="button" hidden>다음 페이지</button></div>
@@ -62,7 +62,7 @@
     </footer>
   </div>
   <script src="/js/site-theme.js" type="module"></script>
-  <script src="/js/admin.js?v=20261121-otp-qr" type="module"></script>
+  <script src="/js/admin.js?v=20261209-campaign" type="module"></script>
   <script src="/js/form-motion.js" type="module"></script>
 </body>
 </html>

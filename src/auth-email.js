@@ -67,6 +67,23 @@ export function renderMarketingEmail(agreed,at) {
  return {html,text};
 }
 
+// Promotional email (정보통신망법 제50조): the subject starts with "(광고)", and the body names the sender,
+// its contact, the consent date and a way to refuse in Korean and English that needs no login.
+// campaign: {subject, preview, title, image, imageAlt, paragraphs, steps, button, link}
+export function renderCampaignEmail(campaign,{agreedAt,unsubscribeUrl}) {
+ if(!campaign.subject.startsWith('(광고)'))throw Error('Promotional subject must start with (광고)');
+ const url=escapeHtml(unsubscribeUrl),link=escapeHtml(campaign.link),agreed=kstDate(agreedAt);
+ const notice=[`${agreed}에 광고성 정보 수신에 동의해 주셔서 보내 드리는 메일이에요.`,'전송자: YGMhelper · 연락처 support@ygmhelper.xyz'];
+ const refuse='더 받고 싶지 않다면 아래 링크를 눌러 주세요. 로그인하지 않아도 바로 수신 거부돼요.';
+ const text=`YGMhelper\n\n${campaign.title}\n\n${campaign.paragraphs.join('\n\n')}\n\n${campaign.steps.map((s,i)=>`${i+1}. ${s}`).join('\n')}\n\n${campaign.button}: ${campaign.link}\n\n${notice.join('\n')}\n${refuse}\n수신 거부(Unsubscribe): ${unsubscribeUrl}`;
+ const p=t=>`<p style="margin:0 0 12px;color:${C.sub};font-size:15px;line-height:1.6;">${escapeHtml(t)}</p>`;
+ const steps=`<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:8px 0 0;background:${C.muted};border-radius:14px;"><tr><td style="padding:16px 20px;">${campaign.steps.map((s,i)=>`<p style="margin:${i?'8px':'0'} 0 0;color:${C.text};font-size:14px;line-height:1.6;"><b style="color:${C.blue};">${i+1}</b>&nbsp;&nbsp;${escapeHtml(s)}</p>`).join('')}</td></tr></table>`;
+ const image=`<img src="${escapeHtml(campaign.image)}" width="424" alt="${escapeHtml(campaign.imageAlt)}" style="display:block;width:100%;max-width:424px;height:auto;margin:0 0 24px;border:0;border-radius:14px;">`;
+ const footer=`<p style="margin:28px 0 0;padding-top:20px;border-top:1px solid ${C.line};color:${C.soft};font-size:13px;line-height:1.6;">${notice.map(escapeHtml).join('<br>')}<br>${refuse}<br><a href="${url}" style="color:${C.soft};">수신 거부(Unsubscribe)</a></p>`;
+ const html=shell(escapeHtml(campaign.title),campaign.preview,`${image}${campaign.paragraphs.map(p).join('')}${steps}${button(escapeHtml(campaign.button),link)}${footer}`);
+ return {subject:campaign.subject,html,text};
+}
+
 // kind 'verify' takes the 6-digit code; 'reset' and 'changed' take a link.
 // options.marketingAt: on the sign-up mail, notes that the member agreed to promotional email on that date.
 export function renderAuthEmail(kind,value,minutes,options={}) {

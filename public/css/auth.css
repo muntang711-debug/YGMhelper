@@ -194,19 +194,69 @@
 .delete-row svg { width: 20px; height: 20px; fill: none; stroke: var(--text-soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Withdrawal page ---------- */
-.withdraw-page .account-heading { margin-bottom: 28px; }
-.withdraw-page .check-label { margin: 20px 0 0; word-break: keep-all; }
+.withdraw-page .auth-content { width: min(100%, 760px); }
+.withdraw-top { width: min(100%, 440px); margin: 0 auto; }
+.withdraw-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px 0 20px;
+  border-radius: var(--radius-l);
+  background: var(--surface-muted);
+  color: var(--text-sub);
+  font: 600 16px/1.4 var(--font);
+  cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease);
+}
+.withdraw-toggle svg { width: 20px; height: 20px; fill: none; stroke: var(--text-soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-base) var(--ease); }
+.withdraw-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.withdraw-steps { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s var(--ease); }
+.withdraw-steps.is-open { grid-template-rows: 1fr; }
+.withdraw-steps-inner { min-height: 0; overflow: hidden; word-break: keep-all; }
+.withdraw-who { margin: 24px 0 0; }
+.withdraw-steps ul { margin: 0 0 8px; padding: 0 0 0 20px; color: var(--text-sub); font-size: 15px; line-height: 1.6; }
+.withdraw-steps li + li { margin-top: 6px; }
+.withdraw-steps li::marker { color: var(--text-soft); }
+.withdraw-steps ul + p { margin: 12px 0 0; }
+.withdraw-steps form { margin-top: 32px; padding-bottom: 4px; }
+.withdraw-page .check-label { margin: 20px 0 0; }
 .withdraw-page .danger { margin-top: 8px; }
-.withdraw-guide { margin-top: 40px; border-top: 1px solid var(--line); word-break: keep-all; }
-.withdraw-guide ul { margin: 0 0 8px; padding: 0 0 0 20px; color: var(--text-sub); font-size: 15px; line-height: 1.6; }
-.withdraw-guide li + li { margin-top: 6px; }
-.withdraw-guide li::marker { color: var(--text-soft); }
-.withdraw-guide p { margin: 12px 0 0; }
+
+.stay { margin-top: 96px; word-break: keep-all; }
+.auth-content .stay-title { margin: 0 0 56px; font-size: 28px; line-height: 1.35; letter-spacing: -.02em; text-align: center; }
+.stay-item { display: grid; grid-template-columns: 1fr 360px; gap: 48px; align-items: center; margin: 0 0 80px; }
+.stay-item:nth-of-type(even) .stay-copy { order: 1; }
+.auth-content .stay-copy h3 { margin: 0 0 12px; font-size: 22px; line-height: 1.4; font-weight: 600; letter-spacing: -.02em; }
+.auth-content .stay-copy p { margin: 0; font-size: 16px; }
+.stay-shot { margin: 0; padding: 20px 6px; border-radius: var(--radius-3xl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.stay-shot.is-dialog { padding: 24px; background: var(--surface-muted); box-shadow: none; }
+:root[data-theme="dark"] .stay-shot.is-dialog { background: var(--surface); }
+.stay-shot:not(.is-dialog):not(.is-card) { padding: 0; overflow: hidden; outline: 1px solid var(--line); outline-offset: -1px; }
+.stay-shot img { display: block; width: 100%; height: auto; }
+.stay-shot.is-dialog img { border-radius: var(--radius-3xl); box-shadow: 0 8px 24px rgba(0, 0, 0, .08); }
+.shot-dark, :root[data-theme="dark"] .shot-light { display: none !important; }
+:root[data-theme="dark"] .shot-dark { display: block !important; }
+.auth-content .stay-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 440px);
+  min-height: 56px;
+  margin: 0 auto;
+  border-radius: var(--radius-l);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font: 600 17px/1.25 var(--font);
+  text-decoration: none;
+}
 
 @media (hover: hover) and (pointer: fine) {
   .auth-links a:hover, .auth-bottom a:hover, .mail-help summary:hover { color: var(--text); }
   .account-logout:hover { background: var(--grey-200); }
   .delete-row:hover { background: var(--surface-muted); }
+  .withdraw-toggle:hover { background: var(--grey-200); }
   .check-label:hover input:not(:disabled):not(:checked) + .check-mark { box-shadow: inset 0 0 0 1.5px var(--grey-400); }
 }
 
@@ -223,6 +273,11 @@
   .account-heading { align-items: flex-start; }
   .account-grid > section { padding: 20px; }
   .account-grid .delete-row { padding: 0 16px 0 20px; }
+  .stay { margin-top: 72px; }
+  .auth-content .stay-title { margin-bottom: 40px; font-size: 24px; }
+  .stay-item { grid-template-columns: 1fr; gap: 20px; margin-bottom: 56px; }
+  .stay-item:nth-of-type(even) .stay-copy { order: 0; }
+  .auth-content .stay-copy h3 { font-size: 20px; margin-bottom: 8px; }
 }
 
 /* ---------- Sign-up consents ---------- */

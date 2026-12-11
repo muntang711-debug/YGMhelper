@@ -74,7 +74,7 @@ export async function memberSession(request,env) {
  const token=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
  if(!validToken(token))return null;
  const now=Date.now();
- const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at,m.student_grade,m.student_class,m.student_number FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
+ const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,s.persistent,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at,m.student_grade,m.student_class,m.student_number FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
  if(session&&now-session.last_seen>60000)await env.DB.prepare('UPDATE member_sessions SET last_seen=? WHERE token_hash=?').bind(now,session.token_hash).run();return session;
 }
 async function verifyBot(body,request,env,action) {

@@ -344,3 +344,35 @@ test('on a Saturday the coming week is Comcigan week 0 and the past week is not 
  assert(past.status>=400||!(await past.json()).days?.some(day=>day.items?.length),'the week that already ended is not filled from Comcigan');
  assert.equal(calls.map(weekOf).filter(Boolean).length,0);
 });
+function fakeKv(){const data=new Map(),puts=[];return {data,puts,async getWithMetadata(key,{type}={}){const hit=data.get(key);if(!hit)return {value:null,metadata:null};return {value:type==='json'?JSON.parse(hit.text):hit.text,metadata:hit.metadata};},async put(key,text,{metadata}={}){puts.push(key);data.set(key,{text,metadata});}};}
+test('one stored copy answers without Comcigan or NEIS, is rewritten only on change, and old copies are refreshed or used as a last resort',async t=>{
+ quiet(t);const kv=fakeKv(),env={...ratingEnvironment(t),COMCIGAN_SCHOOL_CODE:'40807',TIMETABLE_CACHE:kv},data=comciData();
+ const waits=[];const ctx={waitUntil:p=>waits.push(p)};
+ let calls=mockComci(t,data);
+ await worker.scheduled({scheduledTime:Date.UTC(2026,11,11,0,1)},env,ctx);await Promise.all(waits);
+ assert.deepEqual([...kv.data.keys()],['timetable:v1']);
+ const stored=JSON.parse(kv.data.get('timetable:v1').text);
+ assert.deepEqual(Object.keys(stored['comcigan-40807']).sort(),[monday,weekdayDate(7)]);assert.deepEqual(Object.keys(stored.exams).sort(),[monday,weekdayDate(7)]);
+ await worker.scheduled({scheduledTime:Date.UTC(2026,11,11,0,2)},env,ctx);await Promise.all(waits);
+ assert.equal(kv.puts.length,1,'unchanged data is not written again');
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('no upstream on the request path');});
+ const route='/api/timetable?date='+monday+'&grade=1&class=1&view=week';
+ const r=await worker.fetch(request(route),env,ctx);assert.equal(r.status,200);const body=await r.json();
+ assert.equal(body.days[0].items[0].subject,'국어');assert.equal(body.days[0].items[0].teacher,'교사A');
+ assert.equal((await worker.fetch(request('/api/teacher-timetable?date='+monday+'&teacher=1'),env,ctx)).status,200);
+ // A copy the cron stopped checking is replaced from upstream; if upstream is down it still answers.
+ const aged=()=>{const kv2=fakeKv(),value=JSON.parse(kv.data.get('timetable:v1').text);for(const weeks of Object.values(value))for(const piece of Object.values(weeks))piece.at=Date.now()-3*3600000;kv2.data.set('timetable:v1',{text:JSON.stringify(value),metadata:{writtenAt:Date.now()-3*3600000}});return {...env,TIMETABLE_CACHE:kv2};};
+ const down=await worker.fetch(request(route),aged(),ctx);assert.equal(down.status,200);assert.equal((await down.json()).days[0].items.length,2);
+ data.자료104[1][1][1]=[0];calls=mockComci(t,data);
+ const third=aged();const live=await (await worker.fetch(request(route),third,ctx)).json();await Promise.all(waits);
+ assert.deepEqual(live.days[0].items,[]);assert(calls.length>0);
+ assert.equal(JSON.parse(third.TIMETABLE_CACHE.data.get('timetable:v1').text)['comcigan-40807'][monday].data.dailyTimetable[1][1][1][0],0);
+});
+test('only "keep me signed in" sessions are told they may keep the weekly timetable on the device',async t=>{
+ quiet(t);const env=ratingEnvironment(t);mockComci(t,comciData());
+ const route='/api/timetable?date='+monday+'&grade=1&class=1&view=week';
+ assert.equal((await (await worker.fetch(request(route),env)).json()).keep,undefined);
+ env.sqlite.exec('UPDATE member_sessions SET persistent=1');
+ assert.equal((await (await worker.fetch(request(route),env)).json()).keep,true);
+ assert.equal((await (await worker.fetch(request('/api/teacher-timetable?date='+monday+'&teacher=1'),env)).json()).keep,true);
+});

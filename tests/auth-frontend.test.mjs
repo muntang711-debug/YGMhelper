@@ -6,14 +6,14 @@ import {createSafeStorage} from '../public/js/common.js';
 
 const script=(await fs.readFile(new URL('../public/js/auth.js',import.meta.url),'utf8')).replace(/^import[^\n]+\n/,'');
 test('auth steps have a single page shell and never duplicate the login form',async()=>{
- for(const page of ['login','signup','account','forgot','reset','verify','resend','check-email','reset-email','password-changed','email-verified']){
+ for(const page of ['login','signup','account','withdraw','forgot','reset','verify','resend','check-email','reset-email','password-changed','email-verified']){
   const html=await fs.readFile(new URL(`../public/${page}.html`,import.meta.url),'utf8');const dom=new JSDOM(html);const d=dom.window.document;
   assert.equal(d.querySelectorAll('header').length,1,page);assert.equal(d.querySelectorAll('main').length,1,page);assert.equal(d.querySelectorAll('h1').length,1,page);
-  assert.equal(d.querySelectorAll('form').length,['reset-email','password-changed','email-verified'].includes(page)?0:1,page);
+  assert.equal(d.querySelectorAll('form').length,['account','reset-email','password-changed','email-verified'].includes(page)?0:1,page);
   dom.window.close();
  }
 });
-for(const page of ['login','signup','account']){
+for(const page of ['login','signup','withdraw']){
  test(`${page}: pending or failed configuration never submits a password in a URL`,async t=>{
   const html=await fs.readFile(new URL(`../public/${page}.html`,import.meta.url),'utf8');
   const dom=new JSDOM(html,{url:`https://ygmhelper.xyz/${page}.html`,runScripts:'outside-only'});

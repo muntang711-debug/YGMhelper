@@ -1078,7 +1078,7 @@ export default {
     ctx.waitUntil(refreshStoredTimetables(env));
     // Cleanup keeps its old five-minute pace while the timetable refresh runs every minute.
     const db=env.AUTH_DB; if(!db||new Date(event.scheduledTime).getUTCMinutes()%5)return; const now=Date.now();
-    await db.batch([db.prepare("DELETE FROM member_sessions WHERE expires_at<=? OR (persistent=0 AND last_seen<=?)").bind(now,now-7200000),db.prepare("DELETE FROM auth_attempts WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM auth_tokens WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM members WHERE email_verified=0 AND created_at<=?").bind(now-86400000),db.prepare("DELETE FROM admin_sessions WHERE expires_at<=? OR last_seen<=?").bind(now,now-900000),db.prepare("DELETE FROM admin_key_tickets WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM admin_audit WHERE created_at<?").bind(now-7776000000)]);
+    await db.batch([db.prepare("DELETE FROM member_sessions WHERE expires_at<=? OR (persistent=0 AND last_seen<=?)").bind(now,now-7200000),db.prepare("DELETE FROM auth_attempts WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM auth_tokens WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM members WHERE email_verified=0 AND created_at<=?").bind(now-86400000),db.prepare("DELETE FROM admin_sessions WHERE expires_at<=? OR last_seen<=?").bind(now,now-900000),db.prepare("DELETE FROM admin_audit WHERE created_at<?").bind(now-7776000000)]);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

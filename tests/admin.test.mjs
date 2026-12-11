@@ -11,7 +11,7 @@ const schemas=await Promise.all(['0001_members.sql','0002_email_auth.sql','0003_
 function setup(t){
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');schemas.forEach(sql=>db.exec(sql));t.after(()=>db.close());
  const AUTH_DB={prepare(sql){let args=[];const statement={bind(...values){args=values;return statement;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return {results:db.prepare(sql).all(...args)};},async run(){return {meta:{changes:db.prepare(sql).run(...args).changes}};}};return statement;},async batch(statements){db.exec('BEGIN');try{const results=await Promise.all(statements.map(s=>s.run()));db.exec('COMMIT');return results;}catch(error){db.exec('ROLLBACK');throw error;}}};
- return {db,env:{AUTH_DB,ADMIN_ACCESS_KEYS:JSON.stringify(['a'.repeat(64),'b'.repeat(64)]),ADMIN_TOTP_SECRET:seed}};
+ return {db,env:{AUTH_DB,ADMIN_KEY_HASHES:JSON.stringify([hash('a'.repeat(64)),hash('b'.repeat(64))]),ADMIN_TOTP_SECRET:seed}};
 }
 function request(action,body,headers={}){return new Request('https://localhost/api/admin/'+action,{method:body===undefined?'GET':'POST',headers:{Origin:'https://localhost','Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});}
 async function login(c,key='a'.repeat(64)){const r=await adminHandler(request('login',{method:'key',key}),c.env);assert.equal(r.status,200);const data=await r.json();return {Cookie:r.headers.get('Set-Cookie').split(';')[0],'X-CSRF-Token':data.csrf};}
@@ -38,14 +38,23 @@ test('administrator sessions expire, logout clears them, and used keys stay cons
  assert.equal((await adminHandler(request('members',undefined,headers),c.env)).status,401);assert.equal((await adminHandler(request('login',{key:'a'.repeat(64)}),c.env)).status,401);
  const second=await login(c,'b'.repeat(64));c.db.exec('UPDATE admin_sessions SET last_seen=last_seen-900001');assert.equal((await adminHandler(request('members',undefined,second),c.env)).status,401);
 });
-test('key retrieval requires a control-plane ticket, consumes it once and returns different unused keys',async t=>{
- const c=setup(t),ticket='c'.repeat(64);
- assert.equal((await adminHandler(request('issue-key',{ticket}),c.env)).status,403);
- c.db.prepare('INSERT INTO admin_key_tickets (token_hash,expires_at) VALUES (?,?)').run(hash(ticket),Date.now()+60000);
- const issued=await adminHandler(request('issue-key',{ticket}),c.env);assert.equal(issued.status,200);assert.equal((await issued.json()).key,'a'.repeat(64));assert.equal(issued.headers.get('Cache-Control'),'no-store');
- assert.equal((await adminHandler(request('issue-key',{ticket}),c.env)).status,403);
- const next='d'.repeat(64);c.db.prepare('INSERT INTO admin_key_tickets (token_hash,expires_at) VALUES (?,?)').run(hash(next),Date.now()+60000);
- assert.equal((await (await adminHandler(request('issue-key',{ticket:next}),c.env)).json()).key,'b'.repeat(64));
+test('the server keeps only key hashes: a hash itself is not a key and keys without a configured hash fail',async t=>{
+ const c=setup(t);
+ assert.equal((await adminHandler(request('login',{key:hash('a'.repeat(64))}),c.env)).status,401);
+ assert.equal((await adminHandler(request('login',{key:'c'.repeat(64)}),c.env)).status,401);
+ assert.equal((await adminHandler(request('issue-key',{ticket:'c'.repeat(64)}),c.env)).status,404);
+ assert.equal((await adminHandler(request('login',{key:'a'.repeat(64)}),{...c.env,ADMIN_KEY_HASHES:'not json'})).status,503);
+});
+test('wrong OTP codes from many networks lock OTP login for the day while one-time keys still work',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:1800000000000});const c=setup(t),headers=await login(c);
+ const code=await totpCode(seed,Math.floor(Date.now()/30000));assert.equal((await adminHandler(request('otp-confirm',{code},headers),c.env)).status,200);
+ const wrong=String((Number(code)+500000)%1000000).padStart(6,'0');
+ for(let i=0;i<20;i++){if(i%5===0)t.mock.timers.tick(30000);assert.equal((await adminHandler(request('login',{method:'otp',code:wrong},{'CF-Connecting-IP':'198.51.100.'+i}),c.env)).status,401);}
+ t.mock.timers.tick(30000);const next=await totpCode(seed,Math.floor(Date.now()/30000));
+ assert.equal((await adminHandler(request('login',{method:'otp',code:next},{'CF-Connecting-IP':'203.0.113.9'}),c.env)).status,429);
+ assert.equal((await adminHandler(request('login',{key:'b'.repeat(64)},{'CF-Connecting-IP':'203.0.113.9'}),c.env)).status,200);
+ t.mock.timers.tick(86400000);const tomorrow=await totpCode(seed,Math.floor(Date.now()/30000));
+ assert.equal((await adminHandler(request('login',{method:'otp',code:tomorrow},{'CF-Connecting-IP':'203.0.113.10'}),c.env)).status,200);
 });
 test('administrator can inspect safe member fields, restore attempts, revoke access and unblock networks',async t=>{
  const c=setup(t),headers=await login(c),now=Date.now(),ipHash='f'.repeat(64);

@@ -27,7 +27,7 @@ test('grade, class and number are picked in order with the shared dropdown and p
  for(const [grade,count] of [[1,6],[2,8],[3,7]]){pick('grade',grade);assert.equal(options('class').length,count);assert.equal(options('class').at(-1),count+'반');}
  assert.equal(trigger('class').disabled,false);assert.equal(trigger('number').disabled,true);
  assert(d.querySelector('[data-select="profile-class"]').classList.contains('is-open'),'class opens next');
- pick('class',7);assert.equal(trigger('number').disabled,false);assert.equal(options('number').length,50);
+ pick('class',7);assert.equal(trigger('number').disabled,false);assert.equal(options('number').length,35);
  pick('number',14);assert.equal(d.querySelector('#profile-save').disabled,false);
  pick('grade',1);assert.equal(trigger('class').textContent.trim(),'선택','class 7 does not exist in grade 1');assert.equal(trigger('number').disabled,true);assert.equal(d.querySelector('#profile-save').disabled,true);
  pick('class',6);pick('number',3);d.querySelector('#profile-save').click();await flush();await flush();

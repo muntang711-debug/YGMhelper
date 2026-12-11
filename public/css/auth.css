@@ -328,12 +328,13 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 /* Grade, class and number of a verified student (account page). */
 .student-profile { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
 .student-profile h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
-.profile-note { margin: 0 0 12px; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
 .profile-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .profile-field { display: grid; gap: 6px; min-width: 0; color: var(--text-sub); font-size: 13px; font-weight: 600; }
-.profile-field .select-trigger { width: 100%; min-width: 0; min-height: 44px; }
+.profile-field .select-trigger { width: 100%; min-width: 0; min-height: 48px; gap: 4px; padding: 0 10px 0 14px; }
+.profile-field .select-value { white-space: nowrap; }
+@media (max-width: 360px) { .profile-fields { grid-template-columns: 1.15fr 1fr 1fr; } .profile-field .select-trigger { gap: 2px; padding: 0 8px 0 12px; } }
 .profile-field .select-menu { left: 0; right: auto; }
-.profile-save { width: 100%; min-height: 44px; margin-top: 12px; border-radius: var(--radius-m); background: var(--accent); color: var(--accent-contrast, #fff); font: 600 15px/1.25 var(--font); cursor: pointer; }
+.profile-save { width: 100%; min-height: 48px; margin-top: 12px; border-radius: var(--radius-m); background: var(--accent); color: var(--accent-contrast, #fff); font: 600 15px/1.25 var(--font); cursor: pointer; }
 .profile-save:disabled { opacity: .4; cursor: not-allowed; }
 .profile-status { margin: 10px 0 0; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
 .profile-status:empty { display: none; }

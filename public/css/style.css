@@ -901,12 +901,14 @@ main:focus { outline: none; }
 .app-banner.is-closing .app-banner-dialog { animation: dialog-pop-out 200ms var(--ease) forwards; }
 .app-banner-poster { display: block; width: 100%; height: auto; }
 .app-banner-dialog:focus { outline: none; }
-.app-banner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 12px 12px max(8px, env(safe-area-inset-bottom)); }
+.app-banner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); }
 .app-banner-install { grid-column: 1 / -1; }
-.app-banner-install, .app-banner-later { min-height: 48px; border-radius: var(--radius-l); font: 600 16px/1.25 var(--font); cursor: pointer; }
+.app-banner-install, .app-banner-later { min-height: 54px; border-radius: var(--radius-l); font: 600 17px/1.25 var(--font); cursor: pointer; transition: background-color var(--dur-base) var(--ease); }
 .app-banner-install { background: var(--accent); color: var(--accent-contrast); }
-.app-banner-later { min-height: 40px; background: transparent; color: var(--text-sub); font-size: 14px; font-weight: 500; }
+.app-banner-later { min-height: 52px; background: var(--surface-muted); color: var(--text-sub); font-size: 16px; }
+:root[data-theme="dark"] .app-banner-later { background: var(--grey-200); }
 @media (hover: hover) and (pointer: fine) {
   .app-banner-install:hover { filter: brightness(.94); }
-  .app-banner-later:hover { color: var(--text); }
+  .app-banner-later:hover { color: var(--text); background: var(--grey-200); }
+  :root[data-theme="dark"] .app-banner-later:hover { background: var(--grey-300); }
 }

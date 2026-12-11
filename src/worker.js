@@ -1034,7 +1034,8 @@ async function handleMealRating(request, url, env) {
     if (!validMealRatingDate(date)) {
       return json({ ok: false, error: "날짜 형식이 올바르지 않아요." }, 400);
     }
-    if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    // null withdraws the member's rating for the day.
+    if (rating !== null && (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5)) {
       return json({ ok: false, error: "평가 등급이 올바르지 않아요." }, 400);
     }
 
@@ -1042,6 +1043,10 @@ async function handleMealRating(request, url, env) {
     const voterKey = memberRatingKey(session.id);
     const voterLimit = await env.RATING_VOTER_LIMITER.limit({key: `${date}:${voterKey}`});
     if (!voterLimit.success) return json({ok: false, error: "평가를 너무 자주 바꾸고 있어요. 잠시 후 다시 시도해 주세요."}, 429, {"Retry-After": "60"});
+    if (rating === null) {
+      await env.DB.prepare("DELETE FROM meal_ratings WHERE date = ? AND voter_key = ?").bind(date, voterKey).run();
+      return readMealRatingSummary(date, voterKey, env, session);
+    }
     const mealUrl = new URL(url);
     mealUrl.searchParams.set("date", date);
     const meal = await (await handleMeal(mealUrl, env)).json();

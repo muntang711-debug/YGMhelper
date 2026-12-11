@@ -43,6 +43,12 @@ test('blocked storage still renders data and submits session CSRF without an ano
   document.querySelector('.meal-rating-option').click();await flush();
   const post=calls.find(c=>c.options.method==='POST');assert.equal(JSON.parse(post.options.body).voterId,undefined);assert.equal(post.options.headers['X-CSRF-Token'],'fixture-csrf');
 });
+test('tapping the selected meal rating again withdraws it',async t=>{
+  const {document,calls}=await boot(t,url=>url.startsWith('/api/meal-rating')?Response.json({ok:true,total:1,counts:{5:1},average:5,myRating:5,canVote:true,csrf:'fixture-csrf'}):defaultResponse(url));
+  const selected=document.querySelector('.meal-rating-option[data-rating="5"]');assert.equal(selected.getAttribute('aria-pressed'),'true');
+  selected.click();await flush();
+  assert.equal(JSON.parse(calls.find(c=>c.options.method==='POST').options.body).rating,null);
+});
 test('empty invalid-class response does not loop',async t=>{
   const {calls,document}=await boot(t,url=>url.startsWith('/api/timetable')?Response.json({ok:true,classes:[],items:[],invalidClass:true}):defaultResponse(url),{savedClass:'99'});
   assert.equal(calls.filter(c=>c.url.startsWith('/api/timetable')).length,1);

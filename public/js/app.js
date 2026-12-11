@@ -652,7 +652,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
         busy = true; syncButtons();
         try {
           const data = await fetchJson("/api/meal-rating", {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf}, signal: token.signal,
-            body: JSON.stringify({date: ratingDate, rating: Number(button.dataset.rating)})});
+            body: JSON.stringify({date: ratingDate, rating: button.classList.contains("is-selected") ? null : Number(button.dataset.rating)})});
           if (!live()) return;
           updateMealRatingPanel(panel, data); showStatus("");
         } catch (error) { if (live()) showStatus(error.message || "평가를 저장하지 못했어요. 다시 선택해 주세요."); }

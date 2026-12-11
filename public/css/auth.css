@@ -209,17 +209,26 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .consent-notice dd { margin: 0; color: var(--text-sub); }
 
 /* ---------- Policy documents ---------- */
-.legal-page .auth-content.legal-content { width: min(100%, 720px); }
+.legal-page .auth-content.legal-content { width: min(100%, 720px); word-break: keep-all; overflow-wrap: break-word; }
 .legal-content h1 { margin-bottom: 8px; }
 .legal-content .legal-meta { margin: 0 0 24px; color: var(--text-soft); font-size: 14px; }
-.legal-content section { margin-top: 40px; scroll-margin-top: 80px; }
-.legal-content h2 { margin: 0 0 12px; }
+.legal-content section { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
+.legal-content h2 { margin: 0 0 12px; font-size: 20px; }
+.legal-content h3 { margin: 28px 0 8px; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.5; }
+.legal-content h2, .legal-content h3 { scroll-margin-top: 80px; }
 .legal-content p, .legal-content li { color: var(--text-sub); font-size: 15px; line-height: 1.7; }
-.legal-content ul { margin: 8px 0; padding-left: 20px; }
-.legal-content li + li { margin-top: 4px; }
+.legal-content p { margin: 8px 0 0; }
 .legal-content code { padding: 2px 6px; border-radius: var(--radius-xs); background: var(--surface-muted); color: var(--text); font-size: 13px; }
+.legal-content ol { margin: 0; }
+.legal-clauses { padding: 0; list-style: none; }
+.legal-clauses > li { position: relative; padding-left: 1.6em; }
+.legal-clauses > li + li, .legal-table + .legal-clauses { margin-top: 6px; }
+.legal-clauses .no { position: absolute; left: 0; }
+.legal-items { padding-left: 1.6em; }
+.legal-items > li { padding-left: 2px; }
+.legal-items > li + li, .legal-clauses .legal-items, p + .legal-items { margin-top: 4px; }
 .legal-toc { margin: 24px 0 0; padding: 16px 20px; border-radius: var(--radius-xl); background: var(--surface-muted); }
-.legal-toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+.legal-toc ol { padding: 0; list-style: none; columns: 2; column-gap: 32px; }
 .legal-toc li { font-size: 14px; line-height: 2; }
 .legal-toc a { color: var(--text-sub); text-decoration: none; }
 .legal-toc a:hover { color: var(--accent-text); text-decoration: underline; }
@@ -231,6 +240,18 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .legal-table tr:last-child > * { border-bottom: 0; }
 .legal-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 760px) { .legal-toc ol { columns: 1; } }
+@media (max-width: 600px) {
+  .legal-table { overflow: visible; }
+  .legal-table table { min-width: 0; }
+  .legal-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .legal-table tr, .legal-table th, .legal-table td { display: block; }
+  .legal-table tr { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .legal-table tr:last-child { border-bottom: 0; }
+  .legal-table tbody th, .legal-table td { width: auto; padding: 0; border: 0; }
+  .legal-table td { margin-top: 4px; }
+  .legal-table td + td { margin-top: 10px; }
+  .legal-table td[data-label]::before { content: attr(data-label); display: block; color: var(--text-soft); font-size: 13px; font-weight: 600; }
+}
 
 /* ---------- 6-digit code step (js/otp-code.js, js/verify-code.js) ---------- */
 .code-content .auth-flow-copy b { color: var(--text); font-weight: 600; }

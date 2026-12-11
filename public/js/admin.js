@@ -98,7 +98,7 @@ function renderBlocks(data){
  if(!data.blocks.length){const row=node('tr'),cell=node('td','차단된 IP가 없어요.');cell.colSpan=4;row.append(cell);body.append(row);}
  label(body);
 }
-const actionNames={'issue-key':'일회용 키 전달',login:'관리자 로그인','reset-attempts':'인증 시도 초기화','verify-student':'학생 인증 처리','revoke-student':'학생 인증 해제','revoke-sessions':'회원 세션 종료','unblock-ip':'IP 차단 해제','otp-enabled':'OTP 등록'};
+const actionNames={login:'관리자 로그인','reset-attempts':'인증 시도 초기화','verify-student':'학생 인증 처리','revoke-student':'학생 인증 해제','revoke-sessions':'회원 세션 종료','unblock-ip':'IP 차단 해제','otp-enabled':'OTP 등록'};
 function renderAudit(data){const body=table(['작업','대상','시각']);for(const item of data.events){const row=node('tr');row.append(node('td',actionNames[item.action]||item.action),node('td',item.target),node('td',time(item.created_at)));body.append(row);}label(body);}
 async function load(){
  if(busy||!csrf)return;busy=true;status('불러오고 있어요.');clearEnrollment();$('#admin-list').replaceChildren();$('#admin-otp-setup').hidden=section!=='otp';$('.admin-pagination').hidden=section==='otp'||section==='campaign';

@@ -11,12 +11,19 @@ const validToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const reply=(body,status=200,headers={})=>Response.json(body,{status,headers:{...SECURITY_HEADERS,'Cache-Control':'no-store',...headers}});
 const fail=(error,status=400)=>reply({ok:false,error},status);
 const cookie=token=>`__Host-ygm_admin=${token}; Path=/; HttpOnly; Secure; SameSite=Strict${token?'':'; Max-Age=0'}`;
-function keyPool(env){try{const keys=JSON.parse(env.ADMIN_ACCESS_KEYS);return Array.isArray(keys)&&keys.length>0&&keys.length<=100&&keys.every(validToken)?keys:[];}catch{return [];}}
+// ADMIN_KEY_HASHES holds only SHA-256 hashes of the one-time keys, so the plain keys exist nowhere on the server.
+function keyHashes(env){try{const hashes=JSON.parse(env.ADMIN_KEY_HASHES);return Array.isArray(hashes)&&hashes.length>0&&hashes.length<=100&&hashes.every(validToken)?hashes:[];}catch{return [];}}
 async function throttled(request,db){
  const now=Date.now(),key=hash('admin-login:'+(request.headers.get('CF-Connecting-IP')||'local')+':'+Math.floor(now/900000));
  const row=await db.prepare('INSERT INTO auth_attempts (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(key,now+900000).first();return row.count>5;
 }
 async function otpThrottled(db){const now=Date.now(),key=hash('admin-otp-global:'+Math.floor(now/30000));const row=await db.prepare('INSERT INTO auth_attempts (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(key,now+60000).first();return row.count>10;}
+// Wrong OTP codes are capped per KST day across all IPs, so guessing six digits from many addresses stays hopeless.
+// When the cap is hit only OTP login stops until the next day; one-time keys still work.
+const OTP_DAILY_FAILURES=20;
+const otpFailureKey=()=>hash('admin-otp-fail:'+Math.floor((Date.now()+32400000)/86400000));
+async function otpLocked(db){const row=await db.prepare('SELECT count FROM auth_attempts WHERE key=?').bind(otpFailureKey()).first();return (row?.count||0)>=OTP_DAILY_FAILURES;}
+const otpFailed=db=>db.prepare('INSERT INTO auth_attempts (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1').bind(otpFailureKey(),Date.now()+172800000).run();
 async function sessionOf(request,db){
  const token=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith('__Host-ygm_admin='))?.slice('__Host-ygm_admin='.length);
  if(!validToken(token))return null;const now=Date.now();
@@ -37,7 +44,7 @@ function qrMatrix(uri){
 export async function adminHandler(request,env){
  const db=env.AUTH_DB;if(!db)return fail('관리자 저장소를 준비 중이에요.',503);
  const url=new URL(request.url),action=url.pathname.slice('/api/admin/'.length);
- if(!['session','login','issue-key','logout','members','member','ip-blocks','unblock-ip','audit','otp-setup','otp-confirm','campaign'].includes(action))return fail('경로를 찾을 수 없어요.',404);
+ if(!['session','login','logout','members','member','ip-blocks','unblock-ip','audit','otp-setup','otp-confirm','campaign'].includes(action))return fail('경로를 찾을 수 없어요.',404);
  if(action==='session'&&request.method==='GET'){const s=await sessionOf(request,db);return reply({ok:true,authenticated:!!s,csrf:s?.csrf||null,otpEnabled:await otpEnabled(env,db)});}
  if(request.method==='GET'){
   if(!await sessionOf(request,db))return fail('관리자 로그인이 필요해요.',401);
@@ -59,34 +66,22 @@ export async function adminHandler(request,env){
  if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return fail('JSON 요청이 필요해요.',415);
  let body;try{body=JSON.parse(new TextDecoder().decode(await readBounded(request,2048,{request:true})));}catch{return fail('요청을 확인해 주세요.');}
  if(!body||typeof body!=='object'||Array.isArray(body))return fail('요청을 확인해 주세요.');
- if(action==='issue-key'){
-  // Tickets are created only through the authenticated Cloudflare control plane.
-  // The browser cannot mint them. Consume each 60-second ticket before returning a key.
-  if(!validToken(body.ticket)||await throttled(request,db))return fail('키 발급 권한을 확인하지 못했어요.',403);
-  const ticket=await db.prepare('DELETE FROM admin_key_tickets WHERE token_hash=? AND expires_at>? RETURNING token_hash').bind(hash(body.ticket),Date.now()).first();
-  if(!ticket)return fail('키 발급 권한을 확인하지 못했어요.',403);
-  for(const key of keyPool(env)){
-   const keyHash=hash(key);
-   const row=await db.prepare('INSERT OR IGNORE INTO admin_issued_keys (key_hash,issued_at) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM admin_used_keys WHERE key_hash=?) RETURNING key_hash').bind(keyHash,Date.now(),keyHash).first();
-   if(row){await audit(db,'issue-key',keyHash.slice(0,12)).run();return reply({ok:true,key});}
-  }
-  return fail('준비된 미사용 키가 없어요.',503);
- }
  if(action==='login'){
   if(await throttled(request,db))return fail('로그인 시도가 많아요. 잠시 후 다시 시도해 주세요.',429);
   if(body.method==='otp'){
    if(await otpThrottled(db))return fail('OTP 요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
    if(!await otpEnabled(env,db))return fail('먼저 일회용 키로 로그인해 OTP를 등록해 주세요.',403);
-   const step=await matchingTotpStep(env.ADMIN_TOTP_SECRET,body.code);if(step===null)return fail('OTP 번호를 확인해 주세요.',401);
+   if(await otpLocked(db))return fail('OTP를 여러 번 틀려서 오늘은 OTP로 로그인할 수 없어요. 일회용 키로 로그인해 주세요.',429);
+   const step=await matchingTotpStep(env.ADMIN_TOTP_SECRET,body.code);if(step===null){await otpFailed(db);return fail('OTP 번호를 확인해 주세요.',401);}
    const accepted=await db.prepare('UPDATE admin_totp_state SET last_step=? WHERE id=1 AND enabled=1 AND secret_hash=? AND last_step<? RETURNING id').bind(step,hash(env.ADMIN_TOTP_SECRET),step).first();
    if(!accepted)return fail('이미 사용된 OTP예요. 다음 번호로 다시 시도해 주세요.',401);
    return createAdminSession(db,'otp');
   }
   if(body.method&&body.method!=='key')return fail('로그인 방식을 확인해 주세요.');
-  const keys=keyPool(env);if(!keys.length)return fail('관리자 키를 준비 중이에요.',503);
+  const hashes=keyHashes(env);if(!hashes.length)return fail('관리자 키를 준비 중이에요.',503);
   if(!validToken(body.key))return fail('유효하지 않거나 이미 사용된 키예요.',401);
   const keyHash=hash(body.key);let matched=0;
-  for(const key of keys){const expected=hash(key);let diff=0;for(let i=0;i<64;i++)diff|=expected.charCodeAt(i)^keyHash.charCodeAt(i);matched|=Number(diff===0);}
+  for(const expected of hashes){let diff=0;for(let i=0;i<64;i++)diff|=expected.charCodeAt(i)^keyHash.charCodeAt(i);matched|=Number(diff===0);}
   if(!matched)return fail('유효하지 않거나 이미 사용된 키예요.',401);
   const used=await db.prepare('INSERT OR IGNORE INTO admin_used_keys (key_hash,used_at) VALUES (?,?) RETURNING key_hash').bind(keyHash,Date.now()).first();
   if(!used)return fail('유효하지 않거나 이미 사용된 키예요.',401);

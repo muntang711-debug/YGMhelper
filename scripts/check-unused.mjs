@@ -1,5 +1,5 @@
 // Fails when the site ships code or files that nothing uses: CSS classes, CSS variables, keyframes,
-// JS functions and image files. Runs in `npm run verify`, so CI catches leftovers when a change lands.
+// JS functions, image and font files. Runs in `npm run verify`, so CI catches leftovers when a change lands.
 import {readFileSync, readdirSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -65,9 +65,9 @@ for (const file of [...pageFiles, ...serverFiles].filter(f => f.endsWith('.js'))
   }
 }
 
-// Images and icons no page, stylesheet or manifest links to.
+// Images, icons and font files no page, stylesheet or manifest links to.
 const linkText = pageText + cssText;
-for (const file of publicFiles.filter(f => /\.(png|jpe?g|gif|webp|svg|ico)$/.test(f))) {
+for (const file of publicFiles.filter(f => /\.(png|jpe?g|gif|webp|svg|ico|woff2)$/.test(f))) {
   const served = '/' + path.relative(path.join(root, 'public'), file).replaceAll('\\', '/');
   if (!CONVENTIONAL_FILES.has(rel(file)) && !linkText.includes(served)) problems.push(`unused file ${rel(file)}`);
 }

@@ -11,7 +11,7 @@ const output = path.join(project, '.generated', 'assets');
 const bundles = path.join(output, 'bundles');
 
 await rm(output, {recursive: true, force: true});
-await cp(source, output, {recursive: true, filter: file => !file.endsWith('.jsx')});
+await cp(source, output, {recursive: true});
 await mkdir(bundles, {recursive: true});
 
 const {metafile} = await build({
@@ -26,7 +26,6 @@ const {metafile} = await build({
   minify: true,
   legalComments: 'linked',
   target: ['es2022'],
-  define: {'process.env.NODE_ENV': '"production"'},
   metafile: true
 });
 const references = new Map();

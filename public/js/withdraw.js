@@ -8,57 +8,36 @@ toggle?.addEventListener("click", () => {
   steps.inert = !open;
 });
 
-// Below it the landing bands repeat as the visitor keeps scrolling. Copies are hidden from screen readers.
-const MAX_ROUNDS = 20;
+// Below it the scenes repeat for as long as the visitor keeps scrolling. Copies are hidden from screen readers.
 const loop = document.querySelector(".stay-loop");
 const more = document.querySelector(".stay-more");
-const bands = document.getElementsByClassName("band");
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const io = "IntersectionObserver" in globalThis;
-
-if (loop && io) {
-  if (!calm) document.documentElement.classList.add("reveal-ready");
-  const shown = new IntersectionObserver(entries => {
-    for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add("is-visible"); shown.unobserve(entry.target); }
-  }, {rootMargin: "0px 0px -12% 0px"});
-  // Shapes only animate while their band is on screen.
-  const live = new IntersectionObserver(entries => {
-    for (const entry of entries) entry.target.classList.toggle("is-live", entry.isIntersecting);
-  });
-  const watch = root => {
-    root.querySelectorAll(".reveal").forEach(element => shown.observe(element));
-    root.querySelectorAll(".band").forEach(band => live.observe(band));
-  };
-  watch(document);
-
-  let rounds = 0;
-  new IntersectionObserver((entries, observer) => {
+if (loop && more && "IntersectionObserver" in globalThis) {
+  new IntersectionObserver(entries => {
     if (!entries[0].isIntersecting) return;
     const copy = loop.cloneNode(true);
-    copy.dataset.round = String(++rounds % 3);
     copy.setAttribute("aria-hidden", "true");
     copy.inert = true;
     more.before(copy);
-    watch(copy);
-    if (rounds >= MAX_ROUNDS) observer.disconnect();
-  }, {rootMargin: "0px 0px 1200px 0px"}).observe(more);
+    request();
+  }, {rootMargin: "0px 0px 1600px 0px"}).observe(more);
 }
 
-// Phones and shapes tilt and drift with each band's place on screen (-1 below, 1 above).
-if (bands.length && !calm) {
-  let queued = false;
-  const update = () => {
-    queued = false;
-    const half = innerHeight / 2;
-    for (const band of bands) {
-      const box = band.getBoundingClientRect();
-      if (box.bottom < 0 || box.top > innerHeight) continue;
-      const p = (box.top + box.height / 2 - half) / (half + box.height / 2);
-      band.style.setProperty("--p", Math.max(-1, Math.min(1, p)).toFixed(3));
-    }
-  };
-  const request = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
-  addEventListener("scroll", request, {passive: true});
-  addEventListener("resize", request);
-  update();
+// Each scene pins while it scrolls past; its progress (0 to 1) drives the CSS as --t.
+const scenes = document.getElementsByClassName("scene");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let queued = false;
+function update() {
+  queued = false;
+  for (const scene of scenes) {
+    const box = scene.getBoundingClientRect();
+    if (box.bottom < 0 || box.top > innerHeight) continue;
+    const t = Math.max(0, Math.min(1, -box.top / (box.height - innerHeight)));
+    scene.style.setProperty("--t", t.toFixed(3));
+    const count = scene.querySelector("[data-count]");
+    if (count) count.textContent = (Number(count.dataset.count) * Math.min(1, t * 1.6)).toFixed(1);
+  }
 }
+function request() { if (!calm && !queued) { queued = true; requestAnimationFrame(update); } }
+addEventListener("scroll", request, {passive: true});
+addEventListener("resize", request);
+request();

@@ -14,12 +14,17 @@ if (local.getItem(HIDE_DAY) !== today && !session.getItem(HIDE_SESSION)) {
   const ready = document.readyState === 'complete' ? Promise.resolve() : new Promise(r => addEventListener('load', r, {once: true}));
   const poster = new Image();
   poster.src = '/img/app-poster.webp';
-  ready.then(() => poster.decode()).then(showBanner, () => {});
+  document.documentElement.dataset.banner = 'pending';
+  ready.then(() => poster.decode()).then(() => { showBanner(); if (!document.querySelector('.app-banner')) bannerDone(); }, bannerDone);
+}
+
+// The bottom-bar intro (bottom-bar.js) waits for this, so the poster always comes first.
+function bannerDone() {
+  delete document.documentElement.dataset.banner;
+  document.dispatchEvent(new CustomEvent('ygm:banner-done'));
 }
 
 function showBanner() {
-  // The bottom-bar intro goes first; the poster follows once it is closed.
-  if (document.documentElement.dataset.intro === 'open') { document.addEventListener('ygm:intro-done', showBanner, {once: true}); return; }
   if (document.querySelector('[aria-modal="true"]')) return;
   const app = document.querySelector('#app');
   const returnFocus = document.activeElement;
@@ -36,6 +41,7 @@ function showBanner() {
       </div>
     </section>`;
 
+  let handingOff = false;
   const close = () => {
     if (banner.classList.contains('is-closing')) return;
     banner.classList.add('is-closing');
@@ -44,6 +50,7 @@ function showBanner() {
       app.inert = false;
       document.body.classList.remove('modal-open');
       if (returnFocus?.isConnected) returnFocus.focus();
+      if (!handingOff) bannerDone();
     };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) remove();
     else setTimeout(remove, 220); // matches dialog-pop-out (200ms) in style.css
@@ -54,8 +61,9 @@ function showBanner() {
     else if (event.target.closest('[data-banner-today]')) { local.setItem(HIDE_DAY, today); close(); }
     else if (event.target.closest('[data-banner-install]')) {
       session.setItem(HIDE_SESSION, '1');
+      handingOff = true;
       close();
-      setTimeout(() => document.dispatchEvent(new CustomEvent('ygm:open-install')), 240);
+      setTimeout(() => { document.dispatchEvent(new CustomEvent('ygm:open-install')); bannerDone(); }, 240);
     }
   });
   banner.addEventListener('keydown', event => {

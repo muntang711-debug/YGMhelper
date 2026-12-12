@@ -200,12 +200,12 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  min-height: 48px;
+  min-height: 20px;
   padding: 0 4px;
   border-radius: var(--radius-m);
   background: none;
   color: var(--text-soft);
-  font: 500 12px/1.4 var(--font);
+  font: 500 12px/20px var(--font);
   letter-spacing: -.02em;
   cursor: pointer;
   transition: color var(--dur-base) var(--ease);

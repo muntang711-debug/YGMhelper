@@ -3,14 +3,16 @@
 .withdraw-page { overflow-x: clip; }
 /* The scenes never end, so the policy links sit beside the delete button instead of in the footer. */
 .withdraw-page .site-footer { display: none; }
-/* One short row on every screen: small type, with padding keeping each target 48px. */
+/* One row only as tall as its text. Each target is still 48px through an invisible ::before that takes no layout space. */
 .withdraw-page .page-shell { padding-top: 0; }
-.withdraw-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px; white-space: nowrap; }
+.withdraw-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px; padding: 4px 0; white-space: nowrap; }
+.withdraw-toggle, .auth-content .withdraw-links a { position: relative; }
+.withdraw-toggle::before, .auth-content .withdraw-links a::before { content: ""; position: absolute; inset: -14px 0; }
 .withdraw-links { display: flex; }
-.auth-content .withdraw-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; padding: 0 4px; color: var(--text-soft); font-size: 12px; font-weight: 400; letter-spacing: -.02em; text-decoration: none; }
+.auth-content .withdraw-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 20px; padding: 0 4px; color: var(--text-soft); font-size: 12px; line-height: 20px; font-weight: 400; letter-spacing: -.02em; text-decoration: none; }
 .auth-content .withdraw-links a:first-child { font-weight: 600; }
 
-.stay { margin: 8px calc(50% - 50vw) -64px; word-break: keep-all; }
+.stay { margin: 4px calc(50% - 50vw) -64px; word-break: keep-all; }
 .stay-hero { --mx: 0; --my: 0; --hs: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; align-content: start; gap: 24px; min-height: 100svh; padding: 24px max(24px, calc(50vw - 580px)) 88px; overflow: clip; background: radial-gradient(120% 90% at 72% 42%, #2f7ff2 0%, #1c6ae0 42%, #1250bd 100%); }
 :root[data-theme="dark"] .stay-hero { background: radial-gradient(120% 90% at 72% 42%, #2468d4 0%, #1650b4 45%, #0d3a8c 100%); }
 .hero-copy { position: relative; z-index: 1; }

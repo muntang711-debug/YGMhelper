@@ -94,11 +94,24 @@ export function mountBottomBar(bar) {
 }
 
 // First visit on a phone: dim everything except the bar and say once that the switch lives there now.
-// While it is up, html[data-intro="open"] tells app-banner.js to wait for "ygm:intro-done".
+// The install poster (app-banner.js) goes first: html[data-banner="pending"] until it sends "ygm:banner-done".
+// Any other open dialog (such as the install steps it can hand off to) is waited out too.
 function showIntro(bar) {
   if (!bar.offsetWidth || local.getItem(INTRO_SEEN)) return;
-  const root = document.documentElement, app = document.querySelector("#app");
-  root.dataset.intro = "open";
+  const root = document.documentElement;
+  const start = () => {
+    if (root.dataset.banner === "pending") return document.addEventListener("ygm:banner-done", start, {once: true});
+    if (!document.querySelector('[aria-modal="true"]')) return openIntro(bar);
+    const wait = new MutationObserver(() => { if (!document.querySelector('[aria-modal="true"]')) { wait.disconnect(); start(); } });
+    wait.observe(document.body, {childList: true});
+  };
+  if (document.readyState === "complete") start();
+  else addEventListener("load", start, {once: true});
+}
+
+function openIntro(bar) {
+  if (local.getItem(INTRO_SEEN)) return;
+  const app = document.querySelector("#app");
   const intro = document.createElement("div");
   intro.className = "bar-intro";
   intro.innerHTML = `
@@ -119,8 +132,6 @@ function showIntro(bar) {
     intro.remove();
     app.inert = false;
     document.body.classList.remove("modal-open");
-    delete root.dataset.intro;
-    document.dispatchEvent(new CustomEvent("ygm:intro-done"));
   };
   intro.querySelector(".bar-intro-ok").addEventListener("click", close);
   intro.addEventListener("keydown", event => { if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); if (event.key === "Escape") close(); } });

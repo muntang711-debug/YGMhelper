@@ -146,7 +146,7 @@
 /* ---------- Account page ---------- */
 .account-page .auth-content { width: min(100%, 760px); }
 .account-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.account-heading h1 { margin: 0 0 4px; }
+.auth-content .account-heading h1 { margin: 0 0 4px; }
 .account-heading p { margin: 0; color: var(--text-soft); }
 .account-logout {
   position: relative;
@@ -177,12 +177,58 @@
   font: 600 15px/1.25 var(--font);
   text-decoration: none;
 }
-.delete-section .check-label { margin: 20px 0 0; }
-.account-grid .danger { margin-top: 8px; }
+.account-heading #form-status { margin: 0; }
+.account-grid > .delete-section { padding: 0; }
+.account-grid .delete-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 0 20px 0 24px;
+  border-radius: inherit;
+  color: var(--text-sub);
+  font: 500 16px/1.4 var(--font);
+  text-decoration: none;
+  transition: background-color var(--dur-base) var(--ease);
+}
+.delete-row svg { width: 20px; height: 20px; fill: none; stroke: var(--text-soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Withdrawal page ---------- */
+.withdraw-page .auth-content { width: min(100%, 760px); margin-top: 0; }
+.withdraw-top { width: min(100%, 560px); margin: 0 auto; }
+.withdraw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 20px;
+  padding: 0 4px;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--text-soft);
+  font: 500 12px/20px var(--font);
+  letter-spacing: -.02em;
+  cursor: pointer;
+  transition: color var(--dur-base) var(--ease);
+}
+.withdraw-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-base) var(--ease); }
+.withdraw-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.withdraw-steps { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s var(--ease); }
+.withdraw-steps.is-open { grid-template-rows: 1fr; }
+.withdraw-steps-inner { min-height: 0; overflow: hidden; word-break: keep-all; }
+.withdraw-who { margin: 8px 0 0; }
+.withdraw-steps ul { margin: 0 0 8px; padding: 0 0 0 20px; color: var(--text-sub); font-size: 15px; line-height: 1.6; }
+.withdraw-steps li + li { margin-top: 6px; }
+.withdraw-steps li::marker { color: var(--text-soft); }
+.withdraw-steps ul + p { margin: 12px 0 0; }
+.withdraw-steps form { margin-top: 32px; padding-bottom: 4px; }
+.withdraw-page .check-label { margin: 20px 0 0; }
+.withdraw-page .danger { margin-top: 8px; }
 
 @media (hover: hover) and (pointer: fine) {
   .auth-links a:hover, .auth-bottom a:hover, .mail-help summary:hover { color: var(--text); }
   .account-logout:hover { background: var(--grey-200); }
+  .delete-row:hover { background: var(--surface-muted); }
+  .withdraw-toggle:hover { color: var(--text-sub); }
   .check-label:hover input:not(:disabled):not(:checked) + .check-mark { box-shadow: inset 0 0 0 1.5px var(--grey-400); }
 }
 
@@ -198,6 +244,7 @@
   .auth-content h1 { font-size: 24px; margin-bottom: 28px; }
   .account-heading { align-items: flex-start; }
   .account-grid > section { padding: 20px; }
+  .account-grid .delete-row { padding: 0 16px 0 20px; }
 }
 
 /* ---------- Sign-up consents ---------- */

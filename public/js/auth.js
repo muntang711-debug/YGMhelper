@@ -2,6 +2,8 @@ let config,widget,csrf,turnstileReady=false,busy=false,finished=false;
 const form=document.querySelector('form'),status=document.querySelector('#form-status'),action=form?.dataset.action;
 const button=form?.querySelector('[type=submit]');
 const usesBot=['signup','login','forgot','resend'].includes(action);
+// The account page has no form of its own; it and the withdrawal page both need a signed-in session.
+const accountPage=action==='delete'||document.body.classList.contains('account-page');
 document.querySelectorAll('.password-toggle').forEach(toggle=>{
  const input=document.getElementById(toggle.getAttribute('aria-controls'));
  const label=toggle.closest('.auth-field').querySelector('label').textContent;
@@ -72,17 +74,17 @@ form?.addEventListener('submit',async event=>{
 });
 form?.querySelectorAll('input').forEach(input=>{if(!input.id)input.id='consent-'+input.name;input.addEventListener('input',()=>clearError(input));input.addEventListener('change',()=>clearError(input));});
 async function main(){
- if(!form)return;
+ if(!form&&!accountPage)return;
  config=await api('config');
  if(config.passwordAuthAvailable===false){message('회원 기능을 점검하고 있어요. 잠시 후 다시 이용해 주세요.');return;}
  if(action==='signup'&&!config.registrationOpen){message('회원가입을 준비하고 있어요.');return;}
  if(['verify','reset'].includes(action)&&!/^[a-f0-9]{64}$/.test(linkToken)){finished=true;message('올바른 링크가 없어요. 메일에 있는 링크로 접속해 주세요.','error');return;}
- if(action==='delete'){
+ if(accountPage){
   const session=await api('session');if(!session.user){location.replace('/login.html');return;}csrf=session.csrf;
   document.querySelector('#account-user').textContent=session.user.username+'님';
   const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증을 마쳤어요.':session.user.studentVerificationBlocked?'학생 인증 시도가 차단됐어요.':'아직 인증하지 않았어요.';
   const studentLink=document.querySelector('#student-verify-link');if(studentLink)studentLink.hidden=!!session.user.studentVerified||!!session.user.studentVerificationBlocked;
-  document.querySelector('#logout').addEventListener('click',async()=>{try{await api('logout',{});try{localStorage.removeItem('ygmhelper-timetables-v1');}catch{}location.replace('/');}catch(e){message(e.message,'error');}});
+  document.querySelector('#logout')?.addEventListener('click',async()=>{try{await api('logout',{});try{localStorage.removeItem('ygmhelper-timetables-v1');}catch{}location.replace('/');}catch(e){message(e.message,'error');}});
  }else if(usesBot){
   if(!config.sitekey){message('로봇 확인 설정을 준비하고 있어요.');return;}
   const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';

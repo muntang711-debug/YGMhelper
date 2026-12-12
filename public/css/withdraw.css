@@ -1,0 +1,165 @@
+/* Withdrawal page: below the small delete button, scroll-driven scenes built from the app's own content.
+   Each scene pins for a while and withdraw.js feeds its progress in as --t (0 to 1). */
+.withdraw-page { overflow-x: clip; }
+/* The scenes never end, so the policy links sit beside the delete button instead of in the footer. */
+.withdraw-page .site-footer { display: none; }
+/* One row only as tall as its text. Each target is still 48px through an invisible ::before that takes no layout space. */
+.withdraw-page .page-shell { padding-top: 0; }
+.withdraw-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px; padding: 4px 0; white-space: nowrap; }
+.withdraw-toggle, .auth-content .withdraw-links a { position: relative; }
+.withdraw-toggle::before, .auth-content .withdraw-links a::before { content: ""; position: absolute; inset: -14px 0; }
+.withdraw-links { display: flex; }
+.auth-content .withdraw-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 20px; padding: 0 4px; color: var(--text-soft); font-size: 12px; line-height: 20px; font-weight: 400; letter-spacing: -.02em; text-decoration: none; }
+.auth-content .withdraw-links a:first-child { font-weight: 600; }
+
+.stay { margin: 4px calc(50% - 50vw) -64px; word-break: keep-all; }
+.stay-hero { --mx: 0; --my: 0; --hs: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; align-content: start; gap: 24px; min-height: 100svh; padding: 24px max(24px, calc(50vw - 580px)) 88px; overflow: clip; background: radial-gradient(120% 90% at 72% 42%, #2f7ff2 0%, #1c6ae0 42%, #1250bd 100%); }
+:root[data-theme="dark"] .stay-hero { background: radial-gradient(120% 90% at 72% 42%, #2468d4 0%, #1650b4 45%, #0d3a8c 100%); }
+.hero-copy { position: relative; z-index: 1; }
+.auth-content .stay-hero h2 { margin: 0 0 20px; color: #ffffff; font-size: 84px; line-height: 1.1; font-weight: 800; letter-spacing: -.045em; }
+.auth-content .hero-copy p { margin: 0; color: rgba(255, 255, 255, .84); font-size: 19px; line-height: 1.6; }
+.scroll-hint { position: absolute; left: 50%; bottom: 24px; width: 32px; height: 32px; margin-left: -16px; fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: hint 1.8s ease-in-out infinite; }
+
+/* A meal tray in 3D: the day's dishes stand up out of their wells and their allergen numbers hop above them.
+   It follows the pointer or the phone's tilt (--mx, --my) and turns as the hero scrolls away (--hs). */
+.tray-scene { --rx: 50deg; --rz: -22deg; display: grid; place-items: center; height: 600px; perspective: 1600px; }
+.tray, .tray-body, .tray-top, .well, .food { transform-style: preserve-3d; }
+.tray { position: relative; width: 600px; height: 390px; transform: rotateX(calc(var(--rx) + var(--my) * 8deg + var(--hs) * 14deg)) rotateZ(calc(var(--rz) + var(--mx) * 12deg - var(--hs) * 40deg)) translateZ(calc(var(--hs) * -80px)); transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.tray-body { position: relative; width: 100%; height: 100%; animation: tray-idle 9s ease-in-out infinite; }
+.tray-layer { position: absolute; inset: 0; border-radius: 44px; background: #b9c4d2; transform: translateZ(calc(var(--z) * -3px)); }
+.tray-layer[style="--z:5"] { box-shadow: 0 60px 90px rgba(0, 18, 60, .45); }
+.tray-top { position: absolute; inset: 0; border-radius: 44px; background: #f3f5f8; box-shadow: inset 0 0 0 2px #ffffff; }
+.well { position: absolute; border-radius: 30px; background: #dfe4eb; box-shadow: inset 0 8px 14px rgba(20, 40, 70, .18); }
+.well-side1 { top: 22px; left: 22px; width: 174px; height: 120px; }
+.well-side2 { top: 22px; left: 213px; width: 174px; height: 120px; }
+.well-side3 { top: 22px; left: 404px; width: 174px; height: 120px; }
+.well-rice { top: 160px; left: 22px; width: 270px; height: 208px; }
+.well-soup { top: 160px; left: 310px; width: 268px; height: 208px; border-radius: 104px; }
+.food { --c: #e86a33; position: absolute; inset: 14px; border-radius: 20px; }
+.food-rice { --c: #e2622d; border-radius: 50px; }
+.food-soup { --c: #f4c64a; border-radius: 80px; }
+.food-side1 { --c: #f2e9da; }
+.food-side2 { --c: #f0a238; }
+.food-side3 { --c: #74bf5f; }
+.food-layer, .food-top { position: absolute; inset: 0; border-radius: inherit; }
+.food-layer { background: color-mix(in srgb, var(--c) 72%, #3a1a00); transform: translateZ(calc(var(--z) * 5px)); }
+.food-top { display: grid; place-items: center; background: var(--c); color: rgba(30, 20, 10, .78); padding: 0 8px; font: 800 21px/1.15 var(--font); letter-spacing: -.03em; text-align: center; word-break: keep-all; transform: translateZ(22px); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .06), inset 0 4px 0 rgba(255, 255, 255, .35); }
+.food-side1 .food-top, .food-side2 .food-top, .food-side3 .food-top { padding-bottom: 24px; font-size: 20px; }
+.food-rice .food-top, .food-soup .food-top { font-size: 30px; }
+.chip { position: absolute; right: 8px; bottom: 8px; padding: 8px 12px; border-radius: 999px; background: #ffffff; color: #1b64da; font: 800 18px/1 var(--font); white-space: nowrap; box-shadow: 0 10px 18px -6px rgba(0, 20, 60, .45); transform: translateZ(30px); animation: chip-hop 2.8s ease-in-out infinite; }
+.well-soup .chip { animation-delay: -.6s; }
+.well-side1 .chip { animation-delay: -1.2s; }
+.well-side2 .chip { animation-delay: -1.8s; }
+.well-side3 .chip { animation-delay: -2.3s; }
+
+.scene { --t: 0; position: relative; height: 260svh; background: var(--surface); }
+.scene-menu, .scene-rate { background: var(--bg); }
+.scene-tt { background: #1c6ae0; }
+:root[data-theme="dark"] .scene-tt { background: #1650b4; }
+.scene-sticky { position: sticky; top: 0; display: grid; align-items: center; height: 100svh; padding: 0 24px; overflow: clip; }
+.scene-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; width: min(100%, 1040px); margin: 0 auto; }
+.auth-content .scene h3 { margin: 0 0 20px; color: var(--text); font-size: 52px; line-height: 1.2; font-weight: 800; letter-spacing: -.04em; }
+.auth-content .scene-copy p { margin: 0; color: var(--text-sub); font-size: 19px; line-height: 1.6; }
+.auth-content .scene-tt h3, .auth-content .scene-tt .scene-copy p { color: #ffffff; }
+.auth-content .scene-tt .scene-copy p { opacity: .82; }
+.scene-stage { display: grid; justify-items: center; perspective: 1100px; }
+
+/* 1. Today's menu, lines darkening one by one */
+.menu-lines { margin: 0; padding: 0; list-style: none; }
+.menu-lines li { --k: clamp(0, calc(var(--t) * 7 - var(--i)), 1); color: var(--text); font-size: 46px; line-height: 1.32; font-weight: 700; letter-spacing: -.035em; opacity: calc(.14 + var(--k) * .86); transform: translateX(calc((1 - var(--k)) * -28px)); }
+.menu-lines li:nth-child(4) { color: var(--accent); }
+
+/* 2. The allergen numbers of one dish turning into names, each row flipping down into place */
+.allergen-demo, .rate-demo { width: min(100%, 400px); padding: 24px; border-radius: 28px; background: var(--surface); box-shadow: 0 24px 60px -28px rgba(0, 27, 55, .28), inset 0 0 0 1px var(--line); }
+.auth-content .allergen-dish { margin: 0 0 12px; padding: 16px 18px; border-radius: 16px; background: var(--surface-muted); color: var(--text); font-size: 17px; font-weight: 700; }
+.allergen-demo ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; perspective: 700px; }
+.allergen-demo li { --k: clamp(0, calc(var(--t) * 10 - var(--i) - 1), 1); display: grid; grid-template-columns: 44px 1fr; align-items: center; height: 44px; padding: 0 16px; border-radius: 12px; background: var(--accent-soft); opacity: var(--k); transform-origin: 50% 0; transform: rotateX(calc((1 - var(--k)) * -80deg)); }
+.allergen-demo b { color: var(--accent-text); font-size: 15px; font-weight: 700; }
+.allergen-demo span { color: var(--text); font-size: 15px; font-weight: 600; }
+
+/* 3. The class timetable rising from flat to upright, then losing every row but the first */
+.scene-tt { --f: clamp(0, calc((var(--t) - .55) * 3), 1); }
+.scene-tt .scene-copy { display: grid; }
+.scene-tt h3 { grid-area: 1 / 1; }
+.scene-tt .scene-copy p { grid-area: 2 / 1; }
+.tt-say-1 { opacity: calc(1 - var(--f)); }
+.tt-say-2 { opacity: var(--f); }
+.tt-demo { width: min(100%, 460px); padding: 8px; border-radius: 24px; background: var(--surface); box-shadow: 0 40px 80px -30px rgba(0, 20, 70, .55); transform-origin: 50% 100%; transform: rotateX(calc(clamp(0, 1 - var(--t) * 2, 1) * 58deg)) scale(calc(.88 + clamp(0, var(--t) * 2, 1) * .12)); }
+.tt-row { display: grid; grid-template-columns: 36px repeat(5, 1fr); border-top: 1px solid var(--line); }
+.tt-demo { transform-style: preserve-3d; }
+.tt-row[style] { --a: clamp(0, calc(var(--t) * 4 - var(--r) * .32), 1); opacity: var(--a); transform: translateZ(calc((1 - var(--a)) * 220px)) rotateX(calc((1 - var(--a)) * -40deg)); }
+.tt-row:first-child { border-top: 0; }
+.tt-row span { display: grid; place-items: center; min-height: 48px; padding: 4px 2px; color: var(--text); font-size: 14px; font-weight: 600; text-align: center; }
+.tt-row span:first-child { color: var(--text-soft); font-size: 13px; }
+.tt-head span { min-height: 40px; color: var(--text-soft); font-size: 13px; }
+.tt-row span.is-today { background: var(--accent-soft); color: var(--accent-text); }
+.tt-row[style]:not(.is-first) span:not(:first-child) { opacity: calc(1 - var(--f) * .92); filter: blur(calc(var(--f) * 3px)); }
+
+/* 4. Today's rating bars filling up */
+.rate-demo { display: grid; gap: 8px; }
+.rate-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; color: var(--text); font-size: 18px; font-weight: 700; }
+.rate-top strong { font-size: 56px; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.rate-row { display: grid; grid-template-columns: 96px 1fr 28px; gap: 12px; align-items: center; height: 48px; padding: 0 16px; border-radius: 14px; background: var(--surface-muted); color: var(--text); font-size: 14px; font-weight: 600; }
+.rate-row i { height: 8px; border-radius: 4px; background: var(--grey-200) linear-gradient(var(--text-soft), var(--text-soft)) 0 0 / calc(var(--v) * clamp(0, var(--t) * 1.6, 1) * 100%) 100% no-repeat; }
+.rate-row em { color: var(--text-soft); font-style: normal; text-align: right; }
+.rate-row.is-mine { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.rate-row.is-mine i { background-image: linear-gradient(var(--accent), var(--accent)); }
+.rate-row.is-mine em { color: var(--accent-text); }
+
+@keyframes hint { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(8px); opacity: 1; } }
+@keyframes tray-idle { 0%, 100% { transform: rotateZ(-2deg) translateZ(0); } 50% { transform: rotateZ(2deg) translateZ(18px); } }
+@keyframes chip-hop { 0%, 100% { transform: translateZ(30px); } 45% { transform: translateZ(56px); } 60% { transform: translateZ(50px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint, .tray-body, .chip { animation: none; }
+  .tray { transition: none; }
+  .scene { --t: 1; height: auto; }
+  .scene-sticky { position: static; height: auto; padding: 96px 24px; }
+}
+
+@media (max-width: 760px) {
+  .stay { margin-bottom: -48px; }
+  .stay-hero { display: flex; flex-direction: column; gap: 0; padding: 32px 20px 56px; }
+  .auth-content .stay-hero h2 { font-size: 46px; margin-bottom: 12px; }
+  .auth-content .hero-copy p { font-size: 16px; }
+  /* Phones get a portrait tray at full size so the dish names stay readable. */
+  .tray-scene { --rx: 40deg; --rz: -12deg; height: 360px; margin: 0 -20px; perspective: 1100px; transform: scale(.88); }
+  .tray { width: 320px; height: 410px; }
+  .tray-layer, .tray-top { border-radius: 34px; }
+  .well { border-radius: 24px; }
+  .well-side1 { top: 14px; left: 14px; width: 138px; height: 104px; }
+  .well-side2 { top: 14px; left: 168px; width: 138px; height: 104px; }
+  .well-side3 { top: 132px; left: 14px; width: 138px; height: 104px; }
+  .well-soup { top: 132px; left: 168px; width: 138px; height: 104px; border-radius: 52px; }
+  .well-rice { top: 250px; left: 14px; width: 292px; height: 146px; }
+  .food { inset: 10px; }
+  .food-top { padding-bottom: 22px; font-size: 19px; }
+  .food-soup .food-top { font-size: 22px; }
+  .food-rice .food-top { font-size: 28px; }
+  .chip { right: 4px; bottom: 4px; padding: 6px 10px; font-size: 16px; }
+  .scene { height: 240svh; }
+  .scene-sticky { align-items: start; padding: 72px 20px 0; }
+  .scene-inner { grid-template-columns: 1fr; gap: 28px; }
+  .auth-content .scene h3 { font-size: 30px; margin-bottom: 10px; }
+  .auth-content .scene-copy p { font-size: 15px; }
+  .menu-lines li { font-size: 32px; }
+  .allergen-demo, .rate-demo { padding: 16px; border-radius: 24px; }
+  .allergen-demo li { height: 36px; }
+  .tt-row { grid-template-columns: 28px repeat(5, 1fr); }
+  .tt-row span { min-height: 40px; font-size: 12px; }
+  .rate-top strong { font-size: 44px; }
+  .rate-row { height: 42px; grid-template-columns: 84px 1fr 24px; }
+}
+
+@media (max-width: 760px) and (max-height: 700px) {
+  .stay-hero { padding: 24px 20px 40px; }
+  .auth-content .hero-copy p { font-size: 14px; }
+  .tray-scene { height: 270px; margin-top: -36px; transform: scale(.7); }
+  .auth-content .stay-hero h2 { font-size: 34px; }
+  .scene-sticky { padding-top: 64px; }
+  .auth-content .scene h3 { font-size: 26px; }
+  .allergen-demo ul { gap: 4px; }
+  .allergen-demo li { height: 30px; }
+  .auth-content .allergen-dish { padding: 10px 14px; }
+  .menu-lines li { font-size: 28px; }
+}

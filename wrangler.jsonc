@@ -25,6 +25,12 @@
       "/api/*"
     ]
   },
+  "kv_namespaces": [
+    {
+      "binding": "TIMETABLE_CACHE",
+      "id": "141c903ab13d43159dfc779a56c9de82"
+    }
+  ],
   "ratelimits": [
     {
       "name": "RATING_IP_LIMITER",
@@ -64,7 +70,7 @@
   },
   "triggers": {
     "crons": [
-      "*/5 * * * *"
+      "* * * * *"
     ]
   },
   "limits": {

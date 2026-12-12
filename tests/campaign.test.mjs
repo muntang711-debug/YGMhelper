@@ -17,7 +17,7 @@ function setup(t,{fail=false}={}){
  const add=(id,name,verified,marketing)=>db.prepare("INSERT INTO members (id,username,email,email_verified,password_hash,salt,consent_version,created_at,marketing_email,marketing_email_at) VALUES (?,?,?,?,'','','v',1,?,?)").run(id,name,name+'@example.com',verified,marketing,marketing?Date.UTC(2026,11,3):null);
  add(ids[0],'agreed',1,1);add(ids[1],'declined',1,0);add(ids[2],'unverified',0,1);
  const mails=[];
- const env={AUTH_DB,MEMBERSHIP_ENABLED:'true',AUTH_ORIGIN:'https://localhost',MARKETING_UNSUBSCRIBE_KEY:KEY,ADMIN_ACCESS_KEYS:JSON.stringify(['a'.repeat(64)]),EMAIL:{async send(m){if(fail)throw Error('down');mails.push(m);}}};
+ const env={AUTH_DB,MEMBERSHIP_ENABLED:'true',AUTH_ORIGIN:'https://localhost',MARKETING_UNSUBSCRIBE_KEY:KEY,ADMIN_KEY_HASHES:JSON.stringify(['ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb']),EMAIL:{async send(m){if(fail)throw Error('down');mails.push(m);}}};
  return {db,env,mails};
 }
 const adminRequest=(action,body,headers={})=>new Request('https://localhost/api/admin/'+action,{method:body===undefined?'GET':'POST',headers:{Origin:'https://localhost','Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});

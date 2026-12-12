@@ -23,6 +23,7 @@ addEventListener('appinstalled', () => { deferred = null; markInstalled(); close
 const shareIcon = '<svg class="install-inline-icon" viewBox="0 0 24 24" aria-label="공유"><path d="M12 15V3m0 0-4 4m4-4 4 4M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg>';
 
 function guide() {
+  if (installed()) return '이미 앱을 설치했어요. 지금 보고 있는 화면이 앱이에요.';
   if (isInApp) return '카카오톡 안에서는 설치가 안 돼요. <b>⋯</b> 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 주세요.';
   if (deferred) return '홈 화면에 추가해서 앱처럼 쓸 수 있어요.';
   if (isIos) return `공유 버튼 ${shareIcon}을 누르고 <b>홈 화면에 추가</b>를 눌러 주세요.`;
@@ -87,4 +88,4 @@ function openDialog() {
 }
 
 button?.addEventListener('click', openDialog);
-document.addEventListener('ygm:open-install', () => { if (!installed()) openDialog(); });
+document.addEventListener('ygm:open-install', openDialog);

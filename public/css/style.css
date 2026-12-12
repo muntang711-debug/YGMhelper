@@ -849,9 +849,10 @@ main:focus { outline: none; }
     padding: 8px;
     border-radius: var(--radius-full);
     background: var(--surface-raised);
-    box-shadow: var(--shadow-3), inset 0 0 0 1px var(--line-subtle);
+    box-shadow: 0 8px 24px rgba(2, 32, 71, .16), 0 1px 4px rgba(2, 32, 71, .08), inset 0 0 0 1px var(--grey-300);
     transform: translateX(-50%);
   }
+  :root[data-theme="dark"] .bottom-bar { box-shadow: var(--shadow-3), inset 0 0 0 1px var(--grey-300); }
   .bottom-bar-pill {
     position: absolute;
     top: 8px;

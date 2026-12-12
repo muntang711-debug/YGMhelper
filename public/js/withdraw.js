@@ -8,19 +8,44 @@ toggle?.addEventListener("click", () => {
   steps.inert = !open;
 });
 
-// The sections below rise into view once as they are scrolled to.
-const reveals = document.querySelectorAll(".reveal");
-if ("IntersectionObserver" in globalThis && reveals.length) {
-  document.documentElement.classList.add("reveal-ready");
-  const seen = new IntersectionObserver(entries => {
-    for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add("is-visible"); seen.unobserve(entry.target); }
+// Below it the landing bands repeat as the visitor keeps scrolling. Copies are hidden from screen readers.
+const MAX_ROUNDS = 20;
+const loop = document.querySelector(".stay-loop");
+const more = document.querySelector(".stay-more");
+const bands = document.getElementsByClassName("band");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const io = "IntersectionObserver" in globalThis;
+
+if (loop && io) {
+  if (!calm) document.documentElement.classList.add("reveal-ready");
+  const shown = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add("is-visible"); shown.unobserve(entry.target); }
   }, {rootMargin: "0px 0px -12% 0px"});
-  reveals.forEach(element => seen.observe(element));
+  // Shapes only animate while their band is on screen.
+  const live = new IntersectionObserver(entries => {
+    for (const entry of entries) entry.target.classList.toggle("is-live", entry.isIntersecting);
+  });
+  const watch = root => {
+    root.querySelectorAll(".reveal").forEach(element => shown.observe(element));
+    root.querySelectorAll(".band").forEach(band => live.observe(band));
+  };
+  watch(document);
+
+  let rounds = 0;
+  new IntersectionObserver((entries, observer) => {
+    if (!entries[0].isIntersecting) return;
+    const copy = loop.cloneNode(true);
+    copy.dataset.round = String(++rounds % 3);
+    copy.setAttribute("aria-hidden", "true");
+    copy.inert = true;
+    more.before(copy);
+    watch(copy);
+    if (rounds >= MAX_ROUNDS) observer.disconnect();
+  }, {rootMargin: "0px 0px 1200px 0px"}).observe(more);
 }
 
-// Phones and the shapes behind them tilt and drift with each section's place on screen (-1 below, 1 above).
-const bands = [...document.querySelectorAll(".stay-hero, .stay-band")];
-if (bands.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+// Phones and shapes tilt and drift with each band's place on screen (-1 below, 1 above).
+if (bands.length && !calm) {
   let queued = false;
   const update = () => {
     queued = false;

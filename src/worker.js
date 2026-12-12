@@ -447,7 +447,7 @@ function decodeComciganLocation(value) {
 }
 
 // Timetable sources are read from storage on the request path. A cron job refreshes them every
-// minute, so a visitor waits for a storage read, not for Comcigan or NEIS.
+// minute, so a visitor waits for a storage read, not for Comcigan.
 // Everything lives in one KV key to keep reads and writes low (KV free plan: 100,000 reads and
 // 1,000 writes a day). In front of KV sit isolate memory (30 s) and the colo cache (60 s), and the
 // cron writes only when something changed, or hourly so readers can tell the copy is still checked.
@@ -501,6 +501,7 @@ async function writeStore(store, pieces) {
   })();
   const value = {};
   for (const [section, weeks] of Object.entries(previous.value)) {
+    if (!section.startsWith("comcigan-")) continue;
     for (const [monday, piece] of Object.entries(weeks)) if (monday >= oldest) (value[section] ||= {})[monday] = piece;
   }
   for (const {section, monday, data} of pieces) (value[section] ||= {})[monday] = {at: now, data};
@@ -691,19 +692,7 @@ async function publicTimetable(url, env) {
   return json({...selected,...url.pathname==="/api/timetable"&&url.searchParams.get("view")==="week"?{days,weekStart:dateParam(monday)}:{}});
 }
 
-// Exam days by grade for the week starting on monday: on those days NEIS replaces Comcigan.
-function examDatesForWeek(monday, env, ctx, fresh = false) {
-  return storedOrLive(env, ctx, "exams", monday, () => fetchExamDates(monday, env), {fresh});
-}
-
-async function fetchExamDates(monday, env) {
-  const sunday = new Date(utcDayValue(dateParts(monday)) + 6 * 86400000);
-  const schedule = extractRows(await neisRequest("SchoolSchedule", {ATPT_OFCDC_SC_CODE: SCHOOL.officeCode, SD_SCHUL_CODE: SCHOOL.schoolCode, AA_FROM_YMD: monday, AA_TO_YMD: dateParam(sunday), pSize: "1000"}, env.NEIS_API_KEY), "SchoolSchedule");
-  const exams = schedule.filter(row => /(?:중간|기말)(?:시험|고사|평가)/.test(String(row.EVENT_NM || "").replace(/\s/g, "")) && validDate(row.AA_YMD));
-  return Object.fromEntries(["ONE_GRADE_EVENT_YN", "TW_GRADE_EVENT_YN", "THREE_GRADE_EVENT_YN"].map((field, index) => [index + 1, exams.filter(row => row[field] !== "N").map(row => row.AA_YMD)]));
-}
-
-// A request owns one schedule scan, one optional NEIS timetable, and one lazy Comcigan snapshot.
+// The week, or one day, of a class straight from one Comcigan snapshot.
 async function handleTimetable(url, env, ctx) {
   const date = url.searchParams.get("date") || "";
   const grade = url.searchParams.get("grade") || "";
@@ -715,32 +704,9 @@ async function handleTimetable(url, env, ctx) {
   const monday = new Date(utcDayValue(dateParts(date)));
   const weekday = monday.getUTCDay();
   monday.setUTCDate(monday.getUTCDate() - (weekday === 0 ? 6 : weekday - 1));
-  const sunday = new Date(monday); sunday.setUTCDate(sunday.getUTCDate() + 6);
-  const school = {ATPT_OFCDC_SC_CODE: SCHOOL.officeCode, SD_SCHUL_CODE: SCHOOL.schoolCode};
-  const examDates = new Set((await examDatesForWeek(dateParam(monday), env, ctx, sourceMode(url).fresh))[grade]);
   const targetDates = weekly ? Array.from({length: 5}, (_, i) => {const d = new Date(monday); d.setUTCDate(d.getUTCDate() + i); return dateParam(d);}) : [date];
-  const needsNeis = targetDates.some(value => examDates.has(value));
-  const rows = needsNeis ? extractRows(await neisRequest("misTimetable", {...school, GRADE: grade, TI_FROM_YMD: dateParam(monday), TI_TO_YMD: dateParam(sunday), pSize: "1000"}, env.NEIS_API_KEY), "misTimetable") : [];
-  let comcigan;
-  const days = [];
-  for (const target of targetDates) {
-    if (examDates.has(target)) {
-      const classes = [...new Set(rows.filter(r => String(r.GRADE) === grade).map(r => Number(r.CLASS_NM)).filter(n => Number.isInteger(n) && n > 0 && n <= 99))].sort((a,b) => a-b);
-      const periods = new Map();
-      for (const row of rows) {
-        if (row.ALL_TI_YMD !== target || String(row.GRADE) !== grade || Number(row.CLASS_NM) !== Number(className)) continue;
-        const period = Number(row.PERIO), subject = String(row.ITRT_CNTNT || "").trim();
-        if (!Number.isInteger(period) || period < 1 || period > 16 || !subject) continue;
-        if (!periods.has(period)) periods.set(period, new Set());
-        periods.get(period).add(subject);
-      }
-      const items = [...periods].sort(([a],[b]) => a-b).map(([period, subjects]) => ({period, subject: [...subjects].join(" / "), changed: false}));
-      days.push({ok: true, date: target, grade, class: className, school: SCHOOL.name, classes, items, source: "neis", available: items.length > 0});
-    } else {
-      comcigan ||= await fetchComciganWeek(comciganWeekForDate(date), env, sourceMode(url), ctx);
-      days.push(comciganDay(target, grade, className, env, comcigan));
-    }
-  }
+  const comcigan = await fetchComciganWeek(comciganWeekForDate(date), env, sourceMode(url), ctx);
+  const days = targetDates.map(target => comciganDay(target, grade, className, env, comcigan));
   if (!weekly) return json(days[0]);
   const selected = days.find(day => day.date === date) || {...days[0], items: [], available: false};
   return json({...selected, date, days, weekStart: dateParam(monday), ...checkedAgo(comcigan), ...env.TIMETABLE_KEEP ? {keep: true} : {}});
@@ -1065,14 +1031,13 @@ async function handleMealRating(request, url, env) {
   });
 }
 
-// Every minute: fetch this and next week from Comcigan and NEIS so visitors only read storage.
+// Every minute: fetch this and next week from Comcigan so visitors only read storage.
 async function refreshStoredTimetables(env) {
   const schoolCode = configuredSchoolCode(env), store = env.TIMETABLE_CACHE;
   if (!schoolCode || !store) return;
-  const results = await Promise.allSettled([0, 1].flatMap(weekNum => [
-    fetchComciganWeekLive(weekNum, schoolCode).then(data => data.school.code === schoolCode ? {section: `comcigan-${schoolCode}`, monday: weekMonday(weekNum), data} : null),
-    fetchExamDates(weekMonday(weekNum), env).then(data => ({section: "exams", monday: weekMonday(weekNum), data}))
-  ]));
+  const results = await Promise.allSettled([0, 1].map(weekNum =>
+    fetchComciganWeekLive(weekNum, schoolCode).then(data => data.school.code === schoolCode ? {section: `comcigan-${schoolCode}`, monday: weekMonday(weekNum), data} : null)
+  ));
   // A failed source keeps its earlier piece; its time stops moving, so readers fall back after a while.
   const pieces = results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
   if (pieces.length) await writeStore(store, pieces);

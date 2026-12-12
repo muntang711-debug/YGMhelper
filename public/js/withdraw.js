@@ -41,3 +41,21 @@ function request() { if (!calm && !queued) { queued = true; requestAnimationFram
 addEventListener("scroll", request, {passive: true});
 addEventListener("resize", request);
 request();
+
+// The hero tray follows the pointer, or the phone's tilt, and turns away as the hero scrolls up.
+const hero = document.querySelector(".stay-hero");
+if (hero && !calm) {
+  const aim = (x, y) => { hero.style.setProperty("--mx", x.toFixed(3)); hero.style.setProperty("--my", y.toFixed(3)); };
+  hero.addEventListener("pointermove", event => {
+    if (event.pointerType !== "mouse") return;
+    const box = hero.getBoundingClientRect();
+    aim((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1);
+  });
+  hero.addEventListener("pointerleave", () => aim(0, 0));
+  addEventListener("deviceorientation", event => {
+    if (event.gamma == null) return;
+    aim(Math.max(-1, Math.min(1, event.gamma / 30)), Math.max(-1, Math.min(1, (event.beta - 45) / 30)));
+  });
+  const turn = () => hero.style.setProperty("--hs", Math.max(0, Math.min(1, -hero.getBoundingClientRect().top / hero.offsetHeight)).toFixed(3));
+  addEventListener("scroll", () => requestAnimationFrame(turn), {passive: true});
+}

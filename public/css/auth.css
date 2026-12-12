@@ -373,17 +373,25 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .auth-submit.hold-button[data-complete] { background: var(--danger); color: #ffffff; box-shadow: none; }
 .hold-fill { position: absolute; inset: 0; background: currentColor; opacity: .15; pointer-events: none; transition: opacity 150ms ease-out; }
 .hold-button[data-complete] .hold-fill { opacity: 0; }
-.hold-label { position: relative; display: grid; place-items: center; width: 100%; height: 24px; overflow: hidden; }
-.hold-text { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; transition: opacity 200ms cubic-bezier(.23, 1, .32, 1), transform 200ms cubic-bezier(.23, 1, .32, 1), filter 200ms cubic-bezier(.23, 1, .32, 1); }
-.hold-text.is-entering { opacity: 0; transform: translateY(10px); filter: blur(2px); }
-.hold-text.is-leaving { opacity: 0; transform: translateY(-10px); filter: blur(2px); }
-.hold-text svg { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.hold-check { stroke-dasharray: 16; stroke-dashoffset: 16; animation: hold-draw 300ms cubic-bezier(.23, 1, .32, 1) 100ms forwards; }
-@keyframes hold-draw { to { stroke-dashoffset: 0; } }
+/* Icon and words are one centred row; the words box animates its width so the icon glides with it. */
+.hold-label { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 24px; white-space: nowrap; }
+.hold-icon { position: relative; flex: 0 0 auto; width: 18px; height: 18px; }
+.hold-icon svg { position: absolute; inset: 0; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: opacity 150ms ease-out; }
+.hold-check { opacity: 0; stroke-width: 2; stroke-dasharray: 16; stroke-dashoffset: 16; }
+.hold-button[data-complete] .hold-trash { opacity: 0; }
+.hold-button[data-complete] .hold-check { opacity: 1; stroke-dashoffset: 0; transition: opacity 150ms ease-out, stroke-dashoffset 300ms cubic-bezier(.23, 1, .32, 1) 100ms; }
+.hold-words { position: relative; display: block; transition: width 320ms cubic-bezier(.32, .72, 0, 1); }
+.hold-word { display: block; transform-origin: left center; transition: opacity 180ms ease-out 50ms, transform 300ms cubic-bezier(.34, 1.56, .64, 1) 50ms; }
+.hold-word.is-entering { opacity: 0; transform: translateY(5px) scale(.94); transition: none; }
+.hold-word.is-leaving { position: absolute; top: 0; left: 0; opacity: 0; transition: opacity 80ms ease-out; }
+/* The fill already shows the press, so the generic darkening overlay would only muddy it. */
+.auth-submit.hold-button::after { display: none; }
 @media (hover: hover) and (pointer: fine) { .auth-submit.hold-button:not([data-complete]):not(:disabled):hover { background: color-mix(in srgb, var(--danger) 14%, var(--danger-soft)); } }
 /* The hold button's own label already says the deletion is running, so skip the busy dots. */
-.auth-submit.hold-button[aria-busy="true"] { color: #ffffff; }
+.auth-submit.hold-button[aria-busy="true"] { color: #ffffff; opacity: 1; }
 .auth-submit.hold-button[aria-busy="true"]::before { display: none; }
+/* For the same reason the "processing" line stays hidden, so it cannot push the button down mid-motion. */
+form:has(.hold-button[aria-busy="true"]) #form-status:not(.is-error) { display: none; }
 
 /* Promotional email opt-in (signup and account) */
 .check-label small.is-optional { color: var(--text-soft); }

@@ -1,10 +1,14 @@
 // Press-and-hold confirmation, rebuilt from "Hold Button" by Kokonut UI (MIT, kokonutui.com).
 // The fill tracks the hold (linear, 1.2s), drains back at a speed that matches how far it got when
-// released early (up to 300ms, ease-out), and on completion the button turns solid and the label rolls
-// to a drawn check. A plain click or Enter never fires it.
+// released early (up to 300ms, ease-out), and on completion the button turns solid and the trash
+// becomes a drawn check. The icon and the words stay one centred row: when the words change, the row
+// eases to the new width (so the icon glides sideways instead of jumping) and the new words pop into place.
+// A plain click or Enter never fires it.
 const HOLD_MS = 1200;
 const DRAIN_MS = 300;
 const LABEL_DELAY_MS = 150;
+const WIDTH_MS = 320;
+const LEAVE_MS = 80;
 const HOLD_KEYS = new Set([" ", "Enter"]);
 const reduce = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 // cubic-bezier(.23, 1, .32, 1), the original's ease-out, evaluated for the drain.
@@ -20,28 +24,39 @@ function easeOut(t) {
   return 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u ** 2 * y2 + u ** 3;
 }
 
-// Lucide "trash-2", the icon the original uses.
-const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
-const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="hold-check" d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
+// Lucide "trash-2", the icon the original uses, with the check that is drawn over it on completion.
+const ICON = '<span class="hold-icon" aria-hidden="true">'
+  + '<svg class="hold-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>'
+  + '<svg class="hold-check" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span>';
 
 export function mountHoldButton(button, {label, holdingLabel, completeLabel, resetAfter = 1800, onComplete} = {}) {
   button.classList.add("hold-button");
-  button.innerHTML = `<span class="hold-fill" aria-hidden="true"></span><span class="hold-label"></span><span class="sr-only" aria-live="polite"></span>`;
+  button.innerHTML = `<span class="hold-fill" aria-hidden="true"></span><span class="hold-label">${ICON}<span class="hold-words"></span></span><span class="sr-only" aria-live="polite"></span>`;
   const fill = button.querySelector(".hold-fill");
-  const labelBox = button.querySelector(".hold-label");
+  const words = button.querySelector(".hold-words");
   const live = button.querySelector("[aria-live]");
-  let phase = "idle", progress = 0, frame = 0, labelTimer = 0, resetTimer = 0, shown = "";
+  let phase = "idle", progress = 0, frame = 0, labelTimer = 0, resetTimer = 0, widthTimer = 0, shown = "";
 
+  // Only the words change. The old ones fade where they stand, the box eases from the old width to the
+  // new one so the centred row (and the icon beside it) slides over, and the new words pop into place.
   function showLabel(key) {
     if (key === shown) return;
+    const first = !shown;
     shown = key;
-    const text = key === "complete" ? completeLabel : key === "holding" ? holdingLabel : label;
     const next = document.createElement("span");
-    next.className = "hold-text is-entering";
-    next.innerHTML = (key === "complete" ? CHECK : TRASH) + `<span></span>`;
-    next.lastChild.textContent = text;
-    labelBox.querySelectorAll(".hold-text:not(.is-leaving)").forEach(old => { old.classList.add("is-leaving"); setTimeout(() => old.remove(), 200); });
-    labelBox.append(next);
+    next.className = "hold-word";
+    next.textContent = key === "complete" ? completeLabel : key === "holding" ? holdingLabel : label;
+    if (first || reduce()) { words.replaceChildren(next); return; }
+    const from = words.getBoundingClientRect().width;
+    words.querySelectorAll(".hold-word:not(.is-leaving)").forEach(old => { old.classList.add("is-leaving"); setTimeout(() => old.remove(), LEAVE_MS); });
+    words.append(next);
+    const to = next.getBoundingClientRect().width;
+    next.classList.add("is-entering");
+    clearTimeout(widthTimer);
+    words.style.width = `${from}px`;
+    words.getBoundingClientRect();
+    words.style.width = `${to}px`;
+    widthTimer = setTimeout(() => { words.style.width = ""; }, WIDTH_MS);
     requestAnimationFrame(() => next.classList.remove("is-entering"));
   }
   const render = () => { fill.style.clipPath = `inset(0 ${((1 - progress) * 100).toFixed(2)}% 0 0)`; };
@@ -61,7 +76,6 @@ export function mountHoldButton(button, {label, holdingLabel, completeLabel, res
 
   function setPhase(next) {
     phase = next;
-    button.toggleAttribute("data-holding", next === "holding");
     button.toggleAttribute("data-complete", next === "complete");
     clearTimeout(labelTimer);
     // The holding label waits a beat so a quick tap does not flicker it.

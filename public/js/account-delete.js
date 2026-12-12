@@ -6,7 +6,7 @@ const button = form?.querySelector('button[type="submit"]');
 if (form && button) {
   const hold = mountHoldButton(button, {
     label: "길게 눌러 계정 삭제",
-    holdingLabel: "손을 떼지 말고 계속 눌러 주세요",
+    holdingLabel: "그대로 계속 눌러 주세요",
     completeLabel: "계정을 삭제하고 있어요",
     onComplete: () => form.requestSubmit(button)
   });

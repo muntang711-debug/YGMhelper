@@ -195,18 +195,18 @@
 
 /* ---------- Withdrawal page ---------- */
 .withdraw-page .auth-content { width: min(100%, 760px); margin-top: 0; }
-.withdraw-top { width: min(100%, 440px); margin: 0 auto; }
+.withdraw-top { width: min(100%, 560px); margin: 0 auto; }
 .withdraw-toggle {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   min-height: 48px;
-  margin-left: -8px;
-  padding: 0 8px;
+  padding: 0 4px;
   border-radius: var(--radius-m);
   background: none;
   color: var(--text-soft);
-  font: 500 14px/1.4 var(--font);
+  font: 500 12px/1.4 var(--font);
+  letter-spacing: -.02em;
   cursor: pointer;
   transition: color var(--dur-base) var(--ease);
 }

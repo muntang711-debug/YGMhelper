@@ -3,9 +3,11 @@
 .withdraw-page { overflow-x: clip; }
 /* The scenes never end, so the policy links sit beside the delete button instead of in the footer. */
 .withdraw-page .site-footer { display: none; }
-.withdraw-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
-.withdraw-links { display: flex; flex-wrap: wrap; margin: 0 -8px 0 0; }
-.auth-content .withdraw-links a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; color: var(--text-soft); font-size: 13px; font-weight: 400; text-decoration: none; }
+/* One short row on every screen: small type, with padding keeping each target 48px. */
+.withdraw-page .page-shell { padding-top: 0; }
+.withdraw-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px; white-space: nowrap; }
+.withdraw-links { display: flex; }
+.auth-content .withdraw-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; padding: 0 4px; color: var(--text-soft); font-size: 12px; font-weight: 400; letter-spacing: -.02em; text-decoration: none; }
 .auth-content .withdraw-links a:first-child { font-weight: 600; }
 
 .stay { margin: 8px calc(50% - 50vw) -64px; word-break: keep-all; }

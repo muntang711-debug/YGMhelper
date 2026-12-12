@@ -885,6 +885,23 @@ main:focus { outline: none; }
   .bottom-bar-label { display: block; overflow: hidden; white-space: nowrap; }
   .bottom-bar-tab[aria-selected="true"] .bottom-bar-label { padding-left: 8px; }
   .bottom-bar-tab[aria-selected="false"] .bottom-bar-label { width: 0; opacity: 0; }
+  /* First-visit intro: the page dims and only the bar shows through the hole. */
+  .bar-intro { position: fixed; inset: 0; z-index: 500; animation: fade-in var(--dur-slow) var(--ease) both; }
+  .bar-intro-hole { position: fixed; border-radius: var(--radius-full); box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .62); pointer-events: none; }
+  .bar-intro-card {
+    position: fixed;
+    left: 50%;
+    width: min(320px, calc(100vw - 40px));
+    padding: 24px 20px 20px;
+    border-radius: var(--radius-3xl);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-3);
+    text-align: center;
+    transform: translateX(-50%);
+    word-break: keep-all;
+  }
+  .bar-intro-title { margin: 0 0 20px; color: var(--text); font: 600 18px/1.45 var(--font); text-wrap: balance; }
+  .bar-intro-ok { width: 100%; min-height: 54px; border-radius: var(--radius-l); background: var(--accent); color: var(--accent-contrast); cursor: pointer; font: 600 17px/1.25 var(--font); }
   /* Room under the policy footer so the bar never covers it. */
   body[data-mobile-view] .site-footer { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 }

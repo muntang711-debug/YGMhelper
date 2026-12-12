@@ -18,6 +18,8 @@ if (local.getItem(HIDE_DAY) !== today && !session.getItem(HIDE_SESSION)) {
 }
 
 function showBanner() {
+  // The bottom-bar intro goes first; the poster follows once it is closed.
+  if (document.documentElement.dataset.intro === 'open') { document.addEventListener('ygm:intro-done', showBanner, {once: true}); return; }
   if (document.querySelector('[aria-modal="true"]')) return;
   const app = document.querySelector('#app');
   const returnFocus = document.activeElement;

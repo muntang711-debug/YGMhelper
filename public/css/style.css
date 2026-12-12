@@ -888,6 +888,7 @@ main:focus { outline: none; }
   /* First-visit intro: the page dims and only the bar shows through the hole. */
   .bar-intro { position: fixed; inset: 0; z-index: 500; animation: fade-in var(--dur-slow) var(--ease) both; }
   .bar-intro-hole { position: fixed; border-radius: var(--radius-full); box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .62); pointer-events: none; }
+  :root[data-theme="dark"] .bar-intro-hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); }
   .bar-intro-card {
     position: fixed;
     left: 50%;

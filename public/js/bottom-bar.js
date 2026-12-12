@@ -110,7 +110,7 @@ function showIntro(bar) {
   const hole = intro.querySelector(".bar-intro-hole"), card = intro.querySelector(".bar-intro-card");
   const place = () => {
     const r = bar.getBoundingClientRect();
-    Object.assign(hole.style, {left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px`});
+    Object.assign(hole.style, {left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`});
     card.style.bottom = `${innerHeight - r.top + 20}px`;
   };
   const close = () => {

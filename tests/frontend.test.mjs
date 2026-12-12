@@ -264,3 +264,18 @@ test('a kept weekly timetable shows before the network answers, and signing out 
 test('timetables without the keep mark are not stored on the device',async t=>{
  const {w}=await boot(t);assert.doesNotMatch(w.localStorage.getItem('ygmhelper-timetables-v1')||'',/국어/);
 });
+test('an answer checked a while ago is checked once more and redrawn only when the week changed',async t=>{
+ const days=()=>Array.from({length:5},(_,i)=>{const d=new Date(fixtureRange().minDate);d.setUTCDate(d.getUTCDate()+i);return {date:helpers.dateParam(d),items:[{period:1,subject:'국어'}]};});
+ const {document,calls}=await boot(t,url=>{
+  if(!url.startsWith('/api/timetable'))return defaultResponse(url);
+  const week=days();if(url.includes('check=1'))week[0].items[0].subject='체육';
+  return Response.json({ok:true,classes:[1,2],days:week,checkedAgo:url.includes('check=1')?0:40000});
+ });
+ await flush();
+ assert.equal(calls.filter(c=>c.url.includes('check=1')).length,1);
+ assert.match(document.querySelector('#weekly-timetable').textContent,/체육/);
+});
+test('a freshly checked answer is not checked again',async t=>{
+ const {calls}=await boot(t,url=>url.startsWith('/api/timetable')?defaultResponse(url).json().then(b=>Response.json({...b,checkedAgo:2000})):defaultResponse(url));
+ await flush();assert.equal(calls.filter(c=>c.url.includes('check=1')).length,0);
+});

@@ -376,3 +376,17 @@ test('only "keep me signed in" sessions are told they may keep the weekly timeta
  assert.equal((await (await worker.fetch(request(route),env)).json()).keep,true);
  assert.equal((await (await worker.fetch(request('/api/teacher-timetable?date='+monday+'&teacher=1'),env)).json()).keep,true);
 });
+test('live checks share one Comcigan request per window, update the stored copy when it changed, and report their age',async t=>{
+ quiet(t);const kv=fakeKv(),env={...ratingEnvironment(t),COMCIGAN_SCHOOL_CODE:'40807',TIMETABLE_CACHE:kv},data=comciData();
+ const waits=[];const ctx={waitUntil:p=>waits.push(p)};
+ mockComci(t,data);await worker.scheduled({scheduledTime:Date.UTC(2026,11,11,0,1)},env,ctx);await Promise.all(waits);
+ const route='/api/timetable?date='+weekdayDate(7)+'&grade=1&class=1&view=week';
+ const stored=await (await worker.fetch(request(route),env,ctx)).json();assert(stored.checkedAgo>=0&&stored.checkedAgo<5000);
+ data.자료104[1][1][1]=[0];const calls=mockComci(t,data);
+ const [a,b]=await Promise.all([1,2].map(async()=>(await worker.fetch(request(route+'&check=1'),env,ctx)).json()));await Promise.all(waits);
+ assert.equal(calls.filter(url=>!new URL(url).pathname.endsWith('/st')).length,1,'one upstream request for both checks');
+ assert.deepEqual(a.days[0].items,[]);assert.deepEqual(b.days[0].items,[]);assert(a.checkedAgo<5000);
+ assert.equal(JSON.parse(kv.data.get('timetable:v1').text)['comcigan-40807'][weekdayDate(7)].data.dailyTimetable[1][1][1][0],0);
+ await worker.fetch(request(route+'&check=1'),env,ctx);
+ assert.equal(calls.filter(url=>!new URL(url).pathname.endsWith('/st')).length,1,'a check inside the window reuses the result');
+});

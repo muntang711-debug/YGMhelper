@@ -901,6 +901,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
 
       displayedTimetable = {key: teacherMode ? "teacher-" + classOptionsCacheKey(date,"teacher") + "-" + state.teacherId : weekKey, data};
       renderWeeklyTimetable(data); success = true;
+      if (data.checkedAgo > 15000) void checkLatestTimetable(path, weekKey, data);
     } catch (error) {
       if (!token.current()) return;
 
@@ -913,6 +914,18 @@ import { closeSelects, setupSelect } from "./custom-select.js";
       }
       showLoadError("timetable", () => loadTimetable({force: true}));
     } finally { token.finish(success); }
+  }
+
+  // The first answer comes from storage at once; if it was checked a while ago, ask Comcigan once
+  // more in the background and redraw only if the week changed.
+  async function checkLatestTimetable(path, weekKey, shown) {
+    try {
+      const data = await fetchJson(path + "&check=1");
+      if (displayedTimetable?.data !== shown || JSON.stringify(data.days) === JSON.stringify(shown.days)) return;
+      displayedTimetable.data = data;
+      saveTimetable(weekKey, data);
+      renderWeeklyTimetable(data);
+    } catch { /* The stored answer stays on screen. */ }
   }
 
   function showLoadError(kind, retry) {

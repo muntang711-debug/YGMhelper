@@ -1,3 +1,5 @@
+import { createSafeStorage } from "./common.js";
+
 // Bottom bar for the meal/timetable switch, adapted from "Bottom Bar" by designbookmark.com/motion.
 // A pill slides under the picked tab and its width follows the tab while the labels open and close.
 // The picked tab's label opens, the other closes to its icon, and the picked icon pops.
@@ -9,6 +11,8 @@ const POP = [520, 14];
 const LABEL_GAP = 8;
 const SUBSTEPS = 4;
 const REST = 0.01;
+const INTRO_SEEN = "ygmhelper-bottom-bar-intro";
+const local = createSafeStorage(() => localStorage);
 
 export function mountBottomBar(bar) {
   if (!bar) return;
@@ -86,4 +90,45 @@ export function mountBottomBar(bar) {
     select(selectedIndex());
   });
   tabs.forEach(t => selection.observe(t.el, {attributes: true, attributeFilter: ["aria-selected"]}));
+  showIntro(bar);
+}
+
+// First visit on a phone: dim everything except the bar and say once that the switch lives there now.
+// While it is up, html[data-intro="open"] tells app-banner.js to wait for "ygm:intro-done".
+function showIntro(bar) {
+  if (!bar.offsetWidth || local.getItem(INTRO_SEEN)) return;
+  const root = document.documentElement, app = document.querySelector("#app");
+  root.dataset.intro = "open";
+  const intro = document.createElement("div");
+  intro.className = "bar-intro";
+  intro.innerHTML = `
+    <div class="bar-intro-hole"></div>
+    <section class="bar-intro-card" role="dialog" aria-modal="true" aria-labelledby="bar-intro-title">
+      <h2 id="bar-intro-title" class="bar-intro-title">급식이랑 시간표, 이제 아래에서 바꿔요</h2>
+      <button class="bar-intro-ok" type="button">알겠어요</button>
+    </section>`;
+  const hole = intro.querySelector(".bar-intro-hole"), card = intro.querySelector(".bar-intro-card");
+  const place = () => {
+    const r = bar.getBoundingClientRect();
+    Object.assign(hole.style, {left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px`});
+    card.style.bottom = `${innerHeight - r.top + 20}px`;
+  };
+  const close = () => {
+    local.setItem(INTRO_SEEN, "1");
+    removeEventListener("resize", place);
+    intro.remove();
+    app.inert = false;
+    document.body.classList.remove("modal-open");
+    delete root.dataset.intro;
+    document.dispatchEvent(new CustomEvent("ygm:intro-done"));
+  };
+  intro.querySelector(".bar-intro-ok").addEventListener("click", close);
+  intro.addEventListener("keydown", event => { if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); if (event.key === "Escape") close(); } });
+  addEventListener("resize", place);
+  document.body.append(intro);
+  document.body.classList.add("modal-open");
+  app.inert = true;
+  place();
+  document.fonts?.ready.then(() => { if (intro.isConnected) place(); });
+  intro.querySelector(".bar-intro-ok").focus({focusVisible: false});
 }

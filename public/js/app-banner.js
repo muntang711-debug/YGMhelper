@@ -1,7 +1,7 @@
 // Home-page poster that announces the installable app. It waits until the page has loaded and the
 // poster image is decoded, so it never delays the first paint. "설치하기" hands off to install.js
 // through the ygm:open-install event; "오늘 하루 안 보기" hides it until the next KST day and
-// "닫기" hides it for the rest of the browser session.
+// "닫기" hides it for the rest of the browser session. It shows the same way in the installed app.
 import {createSafeStorage, dateParam, kstToday} from './common.js';
 
 const local = createSafeStorage(() => localStorage);
@@ -10,10 +10,7 @@ const HIDE_DAY = 'ygmhelper-app-banner-hidden-on';
 const HIDE_SESSION = 'ygmhelper-app-banner-closed';
 const today = dateParam(kstToday());
 
-const installed = () => document.documentElement.dataset.installed === 'true'
-  || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-
-if (!installed() && local.getItem(HIDE_DAY) !== today && !session.getItem(HIDE_SESSION)) {
+if (local.getItem(HIDE_DAY) !== today && !session.getItem(HIDE_SESSION)) {
   const ready = document.readyState === 'complete' ? Promise.resolve() : new Promise(r => addEventListener('load', r, {once: true}));
   const poster = new Image();
   poster.src = '/img/app-poster.webp';
@@ -21,7 +18,7 @@ if (!installed() && local.getItem(HIDE_DAY) !== today && !session.getItem(HIDE_S
 }
 
 function showBanner() {
-  if (installed() || document.querySelector('[aria-modal="true"]')) return;
+  if (document.querySelector('[aria-modal="true"]')) return;
   const app = document.querySelector('#app');
   const returnFocus = document.activeElement;
   const banner = document.createElement('div');
@@ -29,7 +26,7 @@ function showBanner() {
   banner.innerHTML = `
     <div class="app-banner-backdrop" data-banner-close></div>
     <section class="app-banner-dialog" role="dialog" aria-modal="true" aria-label="YGM헬퍼 앱 설치 안내" tabindex="-1">
-      <img class="app-banner-poster" src="/img/app-poster.webp" width="720" height="900" alt="오늘 급식 뭐냐고 그만 물어봐도 돼요. 오른쪽 위 다운로드 아이콘을 눌러서, 아이폰은 공유 버튼에서 홈 화면에 추가하면 홈 화면에 YGMhelper 아이콘이 생기고 주소 없이 바로 열려요.">
+      <img class="app-banner-poster" src="/img/app-poster.webp" width="720" height="900" alt="오늘 급식 뭐냐고 그만 물어봐도 돼요. 먼저 오른쪽 위 다운로드 아이콘을 눌러요. 안드로이드는 설치하기를 누르고, 아이폰은 공유를 누르고 홈 화면에 추가해요. 설치하면 홈 화면에 YGMhelper 아이콘이 생겨요.">
       <div class="app-banner-actions">
         <button class="app-banner-install" type="button" data-banner-install>앱 설치하기</button>
         <button class="app-banner-later" type="button" data-banner-today>오늘 하루 안 보기</button>

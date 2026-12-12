@@ -881,7 +881,7 @@ main:focus { outline: none; }
     transition: color var(--dur-base) var(--ease);
   }
   .bottom-bar-tab[aria-selected="true"] { color: var(--text); }
-  .bottom-bar-tab svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bottom-bar-tab svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .bottom-bar-label { display: block; overflow: hidden; white-space: nowrap; }
   .bottom-bar-tab[aria-selected="true"] .bottom-bar-label { padding-left: 8px; }
   .bottom-bar-tab[aria-selected="false"] .bottom-bar-label { width: 0; opacity: 0; }

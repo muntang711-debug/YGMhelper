@@ -1,5 +1,5 @@
 import { civilDate, kstToday, timetableDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, reloadKeepingView, takeKeptView } from "./common.js";
-import { mountTabPill } from "./tab-pill.js";
+import { mountBottomBar } from "./bottom-bar.js";
 import { closeSelects, setupSelect } from "./custom-select.js";
 
 (() => {
@@ -33,7 +33,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
     root: document.documentElement,
     body: document.body,
     themeToggle: document.getElementById("theme-toggle"),
-    mobileSwitch: document.querySelector(".mobile-switch"),
+    viewSwitch: document.querySelector(".bottom-bar"),
     dateControl: document.querySelector(".global-toolbar .date-control"),
     views: {
       meal: document.getElementById("view-meal"),
@@ -949,9 +949,8 @@ import { closeSelects, setupSelect } from "./custom-select.js";
     state.mobileView = view;
     els.body.dataset.mobileView = view;
 
-    document.querySelectorAll(".nav-item").forEach((button) => {
+    els.viewSwitch.querySelectorAll('[role="tab"]').forEach((button) => {
       const active = button.dataset.view === view;
-      button.classList.toggle("is-active", active);
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
     });
@@ -1049,21 +1048,21 @@ import { closeSelects, setupSelect } from "./custom-select.js";
       }
     });
 
-    els.mobileSwitch.querySelectorAll(".nav-item").forEach((button) => {
+    els.viewSwitch.querySelectorAll('[role="tab"]').forEach((button) => {
       button.addEventListener("click", (event) => {
         event.stopPropagation();
         switchMobileView(button.dataset.view);
       });
     });
 
-    els.mobileSwitch.addEventListener("keydown", event => {
+    els.viewSwitch.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const view = event.key === "Home" ? "meal" : event.key === "End" ? "timetable" : state.mobileView === "meal" ? "timetable" : "meal";
       switchMobileView(view);
-      els.mobileSwitch.querySelector(`[data-view="${view}"]`).focus();
+      els.viewSwitch.querySelector(`[data-view="${view}"]`).focus();
     });
-    mountTabPill(els.mobileSwitch, els.mobileSwitch.querySelector(".switch-indicator"));
+    mountBottomBar(els.viewSwitch);
 
     document.addEventListener("click", (event) => {
       if (!event.target.closest(".date-control")) closeDatePicker();
@@ -1110,7 +1109,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
     window.setInterval(() => { if (lastToday !== formatDateParam(kstToday())) resume(); }, 60000);
 
     // After a theme reload, come back to the tab and timetable mode the visitor was on.
-    if (kept?.mobileView === "timetable" && window.innerWidth <= 760) document.querySelector('.nav-item[data-view="timetable"]')?.click();
+    if (kept?.mobileView === "timetable" && window.innerWidth <= 760) els.viewSwitch.querySelector('[data-view="timetable"]')?.click();
     if (kept?.timetableMode === "teacher") {
       // The teacher button turns on only once membership says the visitor is a verified student.
       window.addEventListener("membership-state", event => {

@@ -227,7 +227,7 @@ body.modal-open { overflow: hidden; }
 
 /* ---------- Layout ---------- */
 .page-shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 40px 0 64px; }
-.mobile-switch { display: none; }
+.bottom-bar { display: none; }
 .global-toolbar { position: relative; z-index: 120; display: flex; justify-content: flex-end; margin-bottom: 24px; }
 .content-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .view { min-width: 0; }
@@ -736,52 +736,13 @@ body.modal-open { overflow: hidden; }
 @keyframes dialog-pop { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
 @keyframes dialog-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.94); } }
 
-/* ---------- Mobile (single column, bottom sheet, segmented view switch) ---------- */
+/* ---------- Mobile (single column, bottom sheet) ---------- */
 @media (max-width: 760px) {
   .beta-banner { padding: 8px 16px; }
   .topbar { min-height: 56px; padding: 0 12px 0 20px; }
   .brand { font-size: 18px; }
   .brand-mark { width: 26px; height: 26px; }
   .page-shell { width: calc(100% - 32px); padding: 16px 0 48px; }
-
-  .mobile-switch {
-    position: relative;
-    z-index: 90;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 4px;
-    margin-bottom: 16px;
-    border-radius: var(--radius-l);
-    background: var(--grey-200);
-  }
-  :root[data-theme="dark"] .mobile-switch { background: var(--surface-muted); }
-  .switch-indicator {
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    width: calc(50% - 4px);
-    height: calc(100% - 8px);
-    border-radius: 10px;
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-1);
-    transform: translateX(0);
-    transition: transform var(--dur-base) var(--ease);
-    pointer-events: none;
-  }
-  :root[data-theme="dark"] .switch-indicator { background: var(--grey-300); }
-  body[data-mobile-view="timetable"] .switch-indicator { transform: translateX(100%); }
-  .nav-item {
-    position: relative;
-    z-index: 1;
-    min-height: 40px;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--text-soft);
-    cursor: pointer;
-    font: 600 15px/1.25 var(--font);
-    transition: color var(--dur-base) var(--ease);
-  }
-  .nav-item.is-active { color: var(--text); }
 
   .global-toolbar { justify-content: stretch; margin-bottom: 20px; }
   /* The calendar anchors to the whole row so it does not run off the right edge. */
@@ -876,9 +837,55 @@ main:focus { outline: none; }
 .site-footer p a { color: inherit; }
 @media (max-width: 760px) { .site-footer { width: calc(100% - 32px); padding-bottom: 32px; } }
 .meal-rating-summary .rating-average.is-empty { color: var(--text-soft); font-size: 15px; font-weight: 500; }
-/* Stretchy pill (js/tab-pill.js): springs drive the position and width, so the CSS slide steps aside. */
+/* Bottom bar (js/bottom-bar.js): switches meal and timetable on phones. Springs drive the pill, the labels and the icon pop. */
 @media (max-width: 760px) {
-  .mobile-switch.has-tab-pill .switch-indicator { left: 0; transition: none; will-change: transform, width; }
+  .bottom-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 100;
+    display: flex;
+    gap: 4px;
+    padding: 8px;
+    border-radius: var(--radius-full);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-3), inset 0 0 0 1px var(--line-subtle);
+    transform: translateX(-50%);
+  }
+  .bottom-bar-pill {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    height: 48px;
+    border-radius: var(--radius-full);
+    background: var(--surface-muted);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+  :root[data-theme="dark"] .bottom-bar-pill { background: var(--grey-200); }
+  .bottom-bar.is-ready .bottom-bar-pill { opacity: 1; }
+  .bottom-bar-tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 48px;
+    padding: 0 13px;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    font: 600 15px/1 var(--font);
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--dur-base) var(--ease);
+  }
+  .bottom-bar-tab[aria-selected="true"] { color: var(--text); }
+  .bottom-bar-tab svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bottom-bar-label { display: block; overflow: hidden; white-space: nowrap; }
+  .bottom-bar-tab[aria-selected="true"] .bottom-bar-label { padding-left: 8px; }
+  .bottom-bar-tab[aria-selected="false"] .bottom-bar-label { width: 0; opacity: 0; }
+  /* Room under the policy footer so the bar never covers it. */
+  body[data-mobile-view] .site-footer { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- App install poster (js/app-banner.js): pops up once the home page has loaded ---------- */

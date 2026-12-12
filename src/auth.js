@@ -74,7 +74,7 @@ export async function memberSession(request,env) {
  const token=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
  if(!validToken(token))return null;
  const now=Date.now();
- const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at,m.student_grade,m.student_class,m.student_number FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
+ const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,s.persistent,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at,m.student_grade,m.student_class,m.student_number FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
  if(session&&now-session.last_seen>60000)await env.DB.prepare('UPDATE member_sessions SET last_seen=? WHERE token_hash=?').bind(now,session.token_hash).run();return session;
 }
 async function verifyBot(body,request,env,action) {
@@ -142,7 +142,7 @@ export async function authHandler(request,env,ctx) {
   const grade=body.grade,klass=body.class,number=body.number;
   if(!Number.isInteger(grade)||grade<1||grade>3)return fail('학년을 확인해 주세요.',400,'grade');
   if(!Number.isInteger(klass)||klass<1||klass>CLASS_COUNTS[grade])return fail('반을 확인해 주세요.',400,'class');
-  if(!Number.isInteger(number)||number<1||number>50)return fail('번호를 확인해 주세요.',400,'number');
+  if(!Number.isInteger(number)||number<1||number>35)return fail('번호를 확인해 주세요.',400,'number');
   if(!await limit(env,'profile:'+session.id,20))return fail('잠시 후 다시 시도해 주세요.',429);
   await env.DB.prepare('UPDATE members SET student_grade=?,student_class=?,student_number=? WHERE id=?').bind(grade,klass,number,session.id).run();
   return reply({ok:true,studentProfile:{grade,class:klass,number}});

@@ -296,7 +296,7 @@ test('only verified students can save grade, class and number, within range, and
  assert.equal((await save({grade:2,class:3,number:14})).status,403,'not verified yet');
  c.db.prepare('UPDATE members SET student_verified_at=?').run(Date.now());
  assert.equal((await save({grade:2,class:3,number:14},{Cookie:cookie})).status,403,'CSRF is required');
- for(const bad of [{grade:4,class:3,number:14},{grade:2,class:0,number:14},{grade:1,class:7,number:14},{grade:2,class:9,number:14},{grade:3,class:8,number:14},{grade:2,class:3,number:51},{grade:'2',class:3,number:14}])assert.equal((await save(bad)).status,400);
+ for(const bad of [{grade:4,class:3,number:14},{grade:2,class:0,number:14},{grade:1,class:7,number:14},{grade:2,class:9,number:14},{grade:3,class:8,number:14},{grade:2,class:3,number:36},{grade:'2',class:3,number:14}])assert.equal((await save(bad)).status,400);
  assert.equal((await session()).studentProfile,null);
  assert.equal((await save({grade:2,class:8,number:1})).status,200,'grade 2 has eight classes');
  const ok=await (await save({grade:2,class:3,number:14})).json();assert.deepEqual(ok.studentProfile,{grade:2,class:3,number:14});

@@ -9,13 +9,12 @@ import * as helpers from '../public/js/common.js';
 const html=await fs.readFile(new URL('../public/index.html',import.meta.url),'utf8');
 const {outputFiles:[bundle]} = await build({
   entryPoints:[fileURLToPath(new URL('../public/js/app.js',import.meta.url))],
-  bundle:true, write:false, format:'iife', target:'es2022',
-  define:{'process.env.NODE_ENV':'"production"'}
+  bundle:true, write:false, format:'iife', target:'es2022'
 });
 const script = bundle.text;
 const fixtureRange=()=>helpers.selectableRange(helpers.civilDate(2026,10,5));
 const flush=()=>new Promise(resolve=>setTimeout(resolve,20));
-async function boot(t,fetchImpl,{deniedStorage=false,savedClass='1',width=1024,today='2026-11-05T03:00:00Z'}={}){
+async function boot(t,fetchImpl,{deniedStorage=false,savedClass='1',width=1024,today='2026-11-05T03:00:00Z',stored={}}={}){
   t.mock.timers.enable({apis:['Date'],now:new Date(today)});
   const dom=new JSDOM(html,{url:'https://ygmhelper.xyz/',runScripts:'outside-only',pretendToBeVisual:true});
   t.after(()=>dom.window.close());const w=dom.window;
@@ -25,7 +24,7 @@ async function boot(t,fetchImpl,{deniedStorage=false,savedClass='1',width=1024,t
   const calls=[];
   w.fetch=async(url,options={})=>{calls.push({url:String(url),options});return fetchImpl?fetchImpl(String(url),options):defaultResponse(String(url));};
   if(deniedStorage)Object.defineProperty(w,'localStorage',{get(){throw Error('SecurityError');}});
-  else w.localStorage.setItem('ygmhelper-class',savedClass);
+  else {w.localStorage.setItem('ygmhelper-class',savedClass);for(const [key,value] of Object.entries(stored))w.localStorage.setItem(key,value);}
   w.eval(script);await flush();return {w,document:w.document,calls};
 }
 function defaultResponse(url){
@@ -251,4 +250,32 @@ test('a verified student with a saved grade and class opens the timetable on it'
  assert.equal(document.querySelector('[data-select="grade"] .select-value').textContent,'2학년');
  assert.equal(document.querySelector('[data-select="class"] .select-value').textContent,'3반');
  assert(calls.some(c=>c.url.startsWith('/api/timetable')&&c.url.includes('grade=2&class=3')));
+});
+
+test('a kept weekly timetable shows before the network answers, and signing out removes it',async t=>{
+ const first=await boot(t,url=>url.startsWith('/api/timetable')?defaultResponse(url).json().then(body=>Response.json({...body,keep:true})):defaultResponse(url));
+ const saved=first.w.localStorage.getItem('ygmhelper-timetables-v1');assert.match(saved,/국어/);
+ t.mock.timers.reset();
+ const {document,w}=await boot(t,url=>url.startsWith('/api/timetable')?new Promise(()=>{}):defaultResponse(url),{stored:{'ygmhelper-timetables-v1':saved}});
+ assert.match(document.querySelector('#weekly-timetable').textContent,/국어/);assert.equal(document.querySelector('#weekly-skeleton').hidden,true);
+ w.dispatchEvent(new w.CustomEvent('membership-state',{detail:{signedIn:false,studentVerified:false}}));
+ assert.equal(w.localStorage.getItem('ygmhelper-timetables-v1'),'[]');
+});
+test('timetables without the keep mark are not stored on the device',async t=>{
+ const {w}=await boot(t);assert.doesNotMatch(w.localStorage.getItem('ygmhelper-timetables-v1')||'',/국어/);
+});
+test('an answer checked a while ago is checked once more and redrawn only when the week changed',async t=>{
+ const days=()=>Array.from({length:5},(_,i)=>{const d=new Date(fixtureRange().minDate);d.setUTCDate(d.getUTCDate()+i);return {date:helpers.dateParam(d),items:[{period:1,subject:'국어'}]};});
+ const {document,calls}=await boot(t,url=>{
+  if(!url.startsWith('/api/timetable'))return defaultResponse(url);
+  const week=days();if(url.includes('check=1'))week[0].items[0].subject='체육';
+  return Response.json({ok:true,classes:[1,2],days:week,checkedAgo:url.includes('check=1')?0:40000});
+ });
+ await flush();
+ assert.equal(calls.filter(c=>c.url.includes('check=1')).length,1);
+ assert.match(document.querySelector('#weekly-timetable').textContent,/체육/);
+});
+test('a freshly checked answer is not checked again',async t=>{
+ const {calls}=await boot(t,url=>url.startsWith('/api/timetable')?defaultResponse(url).json().then(b=>Response.json({...b,checkedAgo:2000})):defaultResponse(url));
+ await flush();assert.equal(calls.filter(c=>c.url.includes('check=1')).length,0);
 });

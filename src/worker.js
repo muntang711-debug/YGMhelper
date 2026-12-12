@@ -446,10 +446,142 @@ function decodeComciganLocation(value) {
   return location.replace(/^\d+$/, "").trim();
 }
 
-async function fetchComciganWeek(weekNum, env, fresh = false) {
-  const configuredCode = Number(env.COMCIGAN_SCHOOL_CODE);
-  const schoolCode = Number.isSafeInteger(configuredCode) && configuredCode > 0 ? configuredCode : null;
-  const weekKey = `${schoolCode || 'discovery'}-${dateParam(kstToday())}-${weekNum}`;
+// Timetable sources are read from storage on the request path. A cron job refreshes them every
+// minute, so a visitor waits for a storage read, not for Comcigan or NEIS.
+// Everything lives in one KV key to keep reads and writes low (KV free plan: 100,000 reads and
+// 1,000 writes a day). In front of KV sit isolate memory (30 s) and the colo cache (60 s), and the
+// cron writes only when something changed, or hourly so readers can tell the copy is still checked.
+const STORE_KEY = "timetable:v1";
+const STORE_EDGE_URL = "https://timetable-store.ygmhelper.internal/v1";
+const STORED_TRUST_MS = 75 * 60 * 1000;
+const STORED_HEARTBEAT_MS = 60 * 60 * 1000;
+const STORED_MEMORY_MS = 30 * 1000;
+const storeMemory = new WeakMap();
+const storeWrites = new WeakMap();
+
+function configuredSchoolCode(env) {
+  const code = Number(env.COMCIGAN_SCHOOL_CODE);
+  return Number.isSafeInteger(code) && code > 0 ? code : null;
+}
+
+function weekMonday(weekNum) {
+  return dateParam(new Date(baseMonday(kstToday()).getTime() + weekNum * 7 * 86400000));
+}
+
+// {value: {[section]: {[monday]: {at, data}}}, writtenAt}
+async function readStore(store) {
+  const memory = storeMemory.get(store);
+  if (memory?.expiresAt > Date.now()) return memory.stored;
+  const cache = edgeCache();
+  let stored = null;
+  try {
+    const hit = await cache?.match(STORE_EDGE_URL);
+    if (hit) stored = await hit.json();
+    else {
+      const {value, metadata} = await store.getWithMetadata(STORE_KEY, {type: "json", cacheTtl: 60});
+      stored = {value: value || {}, writtenAt: metadata?.writtenAt || 0};
+      await cache?.put(STORE_EDGE_URL, new Response(JSON.stringify(stored), {headers: {"Cache-Control": "max-age=60"}}));
+    }
+  } catch {
+    stored = null;
+  }
+  if (stored) storeMemory.set(store, {stored, expiresAt: Date.now() + STORED_MEMORY_MS});
+  return stored;
+}
+
+const withoutTimes = value => JSON.stringify(value, (key, item) => key === "at" ? undefined : item);
+
+// Puts fresh pieces into the stored copy, dropping weeks that already ended.
+async function writeStore(store, pieces) {
+  const now = Date.now(), oldest = weekMonday(0);
+  // What this isolate last wrote saves the cron a KV read every minute.
+  const previous = storeWrites.get(store) || await (async () => {
+    const {value, metadata} = await store.getWithMetadata(STORE_KEY, {type: "json"});
+    return {value: value || {}, writtenAt: metadata?.writtenAt || 0};
+  })();
+  const value = {};
+  for (const [section, weeks] of Object.entries(previous.value)) {
+    for (const [monday, piece] of Object.entries(weeks)) if (monday >= oldest) (value[section] ||= {})[monday] = piece;
+  }
+  for (const {section, monday, data} of pieces) (value[section] ||= {})[monday] = {at: now, data};
+  if (withoutTimes(value) === withoutTimes(previous.value) && now - previous.writtenAt < STORED_HEARTBEAT_MS) return;
+  await store.put(STORE_KEY, JSON.stringify(value), {metadata: {writtenAt: now}});
+  storeWrites.set(store, {value, writtenAt: now});
+  storeMemory.set(store, {stored: {value, writtenAt: now}, expiresAt: now + STORED_MEMORY_MS});
+}
+
+// Stored copy if it is recent, otherwise the live source; an old copy still beats an error.
+// When each answer was last checked against its source, so the page can ask for a live check.
+const checkedAt = new WeakMap();
+
+// A live check ("check") goes to the source at most once per LIVE_WINDOW_MS per isolate and per
+// Cloudflare location, however many visitors ask; everyone in the window shares its result.
+const LIVE_WINDOW_MS = 15 * 1000;
+const liveMemory = new Map();
+
+async function liveOnce(ctx, section, monday, live) {
+  const id = `${section}/${monday}`, url = `https://timetable-live.ygmhelper.internal/${id}`, cache = edgeCache();
+  const memory = liveMemory.get(id);
+  if (memory && (memory.pending || memory.expiresAt > Date.now())) return memory.result;
+  const result = (async () => {
+    const hit = await cache?.match(url).catch(() => null);
+    if (hit) return hit.json();
+    const fetched = {at: Date.now(), data: await live()};
+    const put = cache?.put(url, new Response(JSON.stringify(fetched), {headers: {"Cache-Control": `max-age=${LIVE_WINDOW_MS / 1000}`}})).catch(() => {});
+    if (put) ctx?.waitUntil ? ctx.waitUntil(put) : await put;
+    return fetched;
+  })();
+  liveMemory.set(id, {pending: true, result});
+  try {
+    const fetched = await result;
+    liveMemory.set(id, {result, expiresAt: fetched.at + LIVE_WINDOW_MS});
+    return fetched;
+  } catch (error) {
+    liveMemory.delete(id);
+    throw error;
+  }
+}
+
+async function storedOrLive(env, ctx, section, monday, live, {fresh = false, check = false, accept = () => true} = {}) {
+  const store = env.TIMETABLE_CACHE;
+  if (!store) return live();
+  const piece = (await readStore(store))?.value[section]?.[monday];
+  if (!fresh && !check && piece && Date.now() - piece.at < STORED_TRUST_MS) {
+    checkedAt.set(piece.data, piece.at);
+    return piece.data;
+  }
+  let fetched;
+  try {
+    fetched = fresh ? {at: Date.now(), data: await live()} : await liveOnce(ctx, section, monday, live);
+  } catch (error) {
+    if (piece) return piece.data;
+    throw error;
+  }
+  if (accept(fetched.data)) {
+    const write = writeStore(store, [{section, monday, data: fetched.data}]).catch(() => {});
+    if (ctx?.waitUntil) ctx.waitUntil(write); else await write;
+  }
+  checkedAt.set(fetched.data, fetched.at);
+  return fetched.data;
+}
+
+// ?fresh=1 is the refresh button (always the source); ?check=1 is the page's own follow-up live check.
+function sourceMode(url) {
+  return {fresh: url.searchParams.get("fresh") === "1", check: url.searchParams.get("check") === "1"};
+}
+
+// How long ago the answer was checked against Comcigan, when known.
+function checkedAgo(data) {
+  const at = data && checkedAt.get(data);
+  return at ? {checkedAgo: Math.max(0, Date.now() - at)} : {};
+}
+
+async function fetchComciganWeek(weekNum, env, {fresh = false, check = false} = {}, ctx = null) {
+  const schoolCode = configuredSchoolCode(env);
+  const live = () => fetchComciganWeekLive(weekNum, schoolCode);
+  // With storage, its own memory layer replaces the per-isolate snapshot below.
+  if (schoolCode && env.TIMETABLE_CACHE) return storedOrLive(env, ctx, `comcigan-${schoolCode}`, weekMonday(weekNum), live, {fresh, check, accept: value => value.school.code === schoolCode});
+  const weekKey = `${schoolCode || 'discovery'}-${weekMonday(weekNum)}`;
   const ttl = weekNum === 0 ? (schoolCode ? COMCIGAN_CURRENT_WEEK_TTL : 0) : COMCIGAN_CACHE_TTL;
   const cached = comciganWeekCache.get(weekKey);
   if (!fresh && cached?.expiresAt > Date.now()) return cached.value;
@@ -461,14 +593,7 @@ async function fetchComciganWeek(weekNum, env, fresh = false) {
   }
   if (ttl) comciganWeekCache.set(weekKey, entry);
   try {
-    let value;
-    try {
-      value = await fetchComciganWeekOnce(weekNum, {schoolCode, fresh});
-    } catch (error) {
-      if (!(error instanceof HttpError) || !["COMCIGAN_ERROR", "COMCIGAN_HTTP_ERROR"].includes(error.code)) throw error;
-      // Rediscover the endpoint and check the school by name if the fast path fails.
-      value = await fetchComciganWeekOnce(weekNum, {refresh: true, fresh: true});
-    }
+    const value = await live();
     if (ttl && (!schoolCode || value.school.code === schoolCode) && comciganWeekCache.get(weekKey) === entry) {
       entry.value = value;
       entry.expiresAt = Date.now() + ttl * 1000;
@@ -479,7 +604,18 @@ async function fetchComciganWeek(weekNum, env, fresh = false) {
   }
 }
 
-async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, schoolCode} = {}) {
+async function fetchComciganWeekLive(weekNum, schoolCode) {
+  try {
+    return await fetchComciganWeekOnce(weekNum, {schoolCode});
+  } catch (error) {
+    if (!(error instanceof HttpError) || !["COMCIGAN_ERROR", "COMCIGAN_HTTP_ERROR"].includes(error.code)) throw error;
+    // Rediscover the endpoint and check the school by name if the fast path fails.
+    return fetchComciganWeekOnce(weekNum, {refresh: true});
+  }
+}
+
+// Only what the timetable answers read is kept, so the stored copy stays small.
+async function fetchComciganWeekOnce(weekNum, {refresh = false, schoolCode} = {}) {
   const codes = await getComciganCodes(refresh);
   const school = schoolCode ? {code: schoolCode, name: SCHOOL.name} : await resolveComciganSchool(codes);
 
@@ -488,7 +624,7 @@ async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, s
   const post = codes.requestMethod === "POST";
   const upstream = await fetchComciganText(
     `${COMCIGAN_URL}/${codes.endpoint}${post ? "" : "?" + encoded}`,
-    { cacheTtl: post || fresh || codes.requestToken || weekNum === 0 ? 0 : COMCIGAN_CACHE_TTL, requestToken: codes.requestToken, body: post ? encoded : null }
+    { cacheTtl: 0, requestToken: codes.requestToken, body: post ? encoded : null }
   );
 
   let response;
@@ -501,10 +637,8 @@ async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, s
   const decodeNames=value=>Array.isArray(value)?value.map(text=>decodeComciganText(text,codes.textKey)):value;
   const teachers = decodeNames(response[codes.teacherKey]);
   const subjects = decodeNames(response[codes.subjectKey]);
-  response[codes.updateKey]=decodeComciganText(response[codes.updateKey],codes.textKey);
   const dailyTimetable = response[codes.changedKey];
   const originalTimetable = response[codes.originalKey];
-  const locationMatrix = response[codes.locationKey];
 
   if (!Array.isArray(teachers) || !teachers.length || teachers.length > 1000 ||
       !Array.isArray(subjects) || !subjects.length || subjects.length > 1000 ||
@@ -515,21 +649,19 @@ async function fetchComciganWeekOnce(weekNum, {refresh = false, fresh = false, s
 
   return {
     school,
-    response,
+    updatedAt: decodeComciganText(response[codes.updateKey], codes.textKey) || "",
+    classes: [null, 1, 2, 3].map(grade => grade && classNumbersFromComcigan(response, dailyTimetable, originalTimetable, grade)),
     teachers,
     subjects,
     dailyTimetable,
     originalTimetable,
-    locationMatrix,
-    codes
+    locationMatrix: response[codes.locationKey]
   };
-
 }
 
-function classNumbersFromComcigan(data, grade) {
-  const gradeNumber = Number(grade);
-  let count = asPositiveNumber(data.response?.학급수?.[gradeNumber]);
-  const virtualCount = asPositiveNumber(data.response?.가상학급수?.[gradeNumber]);
+function classNumbersFromComcigan(response, dailyTimetable, originalTimetable, grade) {
+  let count = asPositiveNumber(response?.학급수?.[grade]);
+  const virtualCount = asPositiveNumber(response?.가상학급수?.[grade]);
 
   if (count > 99 || virtualCount > 99) throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 학급 정보를 확인하지 못했어요.");
 
@@ -538,7 +670,7 @@ function classNumbersFromComcigan(data, grade) {
     return Array.from({ length: count }, (_, index) => index + 1);
   }
 
-  const gradeData = data.dailyTimetable?.[gradeNumber] || data.originalTimetable?.[gradeNumber];
+  const gradeData = dailyTimetable?.[grade] || originalTimetable?.[grade];
   if (!Array.isArray(gradeData)) return [];
   if (gradeData.length > 100) throw new HttpError("COMCIGAN_INVALID_RESPONSE", "컴시간 학급 정보를 확인하지 못했어요.");
 
@@ -559,8 +691,20 @@ async function publicTimetable(url, env) {
   return json({...selected,...url.pathname==="/api/timetable"&&url.searchParams.get("view")==="week"?{days,weekStart:dateParam(monday)}:{}});
 }
 
+// Exam days by grade for the week starting on monday: on those days NEIS replaces Comcigan.
+function examDatesForWeek(monday, env, ctx, fresh = false) {
+  return storedOrLive(env, ctx, "exams", monday, () => fetchExamDates(monday, env), {fresh});
+}
+
+async function fetchExamDates(monday, env) {
+  const sunday = new Date(utcDayValue(dateParts(monday)) + 6 * 86400000);
+  const schedule = extractRows(await neisRequest("SchoolSchedule", {ATPT_OFCDC_SC_CODE: SCHOOL.officeCode, SD_SCHUL_CODE: SCHOOL.schoolCode, AA_FROM_YMD: monday, AA_TO_YMD: dateParam(sunday), pSize: "1000"}, env.NEIS_API_KEY), "SchoolSchedule");
+  const exams = schedule.filter(row => /(?:중간|기말)(?:시험|고사|평가)/.test(String(row.EVENT_NM || "").replace(/\s/g, "")) && validDate(row.AA_YMD));
+  return Object.fromEntries(["ONE_GRADE_EVENT_YN", "TW_GRADE_EVENT_YN", "THREE_GRADE_EVENT_YN"].map((field, index) => [index + 1, exams.filter(row => row[field] !== "N").map(row => row.AA_YMD)]));
+}
+
 // A request owns one schedule scan, one optional NEIS timetable, and one lazy Comcigan snapshot.
-async function handleTimetable(url, env) {
+async function handleTimetable(url, env, ctx) {
   const date = url.searchParams.get("date") || "";
   const grade = url.searchParams.get("grade") || "";
   const className = url.searchParams.get("class") || "";
@@ -573,12 +717,7 @@ async function handleTimetable(url, env) {
   monday.setUTCDate(monday.getUTCDate() - (weekday === 0 ? 6 : weekday - 1));
   const sunday = new Date(monday); sunday.setUTCDate(sunday.getUTCDate() + 6);
   const school = {ATPT_OFCDC_SC_CODE: SCHOOL.officeCode, SD_SCHUL_CODE: SCHOOL.schoolCode};
-  const schedule = extractRows(await neisRequest("SchoolSchedule", {...school, AA_FROM_YMD: dateParam(monday), AA_TO_YMD: dateParam(sunday), pSize: "1000"}, env.NEIS_API_KEY), "SchoolSchedule");
-  const gradeField = ["", "ONE_GRADE_EVENT_YN", "TW_GRADE_EVENT_YN", "THREE_GRADE_EVENT_YN"][Number(grade)];
-  const examDates = new Set(schedule.filter(row => {
-    const name = String(row.EVENT_NM || "").replace(/\s/g, "");
-    return /(?:중간|기말)(?:시험|고사|평가)/.test(name) && row[gradeField] !== "N" && validDate(row.AA_YMD);
-  }).map(row => row.AA_YMD));
+  const examDates = new Set((await examDatesForWeek(dateParam(monday), env, ctx, sourceMode(url).fresh))[grade]);
   const targetDates = weekly ? Array.from({length: 5}, (_, i) => {const d = new Date(monday); d.setUTCDate(d.getUTCDate() + i); return dateParam(d);}) : [date];
   const needsNeis = targetDates.some(value => examDates.has(value));
   const rows = needsNeis ? extractRows(await neisRequest("misTimetable", {...school, GRADE: grade, TI_FROM_YMD: dateParam(monday), TI_TO_YMD: dateParam(sunday), pSize: "1000"}, env.NEIS_API_KEY), "misTimetable") : [];
@@ -598,19 +737,16 @@ async function handleTimetable(url, env) {
       const items = [...periods].sort(([a],[b]) => a-b).map(([period, subjects]) => ({period, subject: [...subjects].join(" / "), changed: false}));
       days.push({ok: true, date: target, grade, class: className, school: SCHOOL.name, classes, items, source: "neis", available: items.length > 0});
     } else {
-      comcigan ||= await fetchComciganWeek(comciganWeekForDate(date), env, url.searchParams.get('fresh') === '1');
-      const dayUrl = new URL(url); dayUrl.searchParams.delete("view"); dayUrl.searchParams.set("date", target);
-      const response = await handleComciganTimetable(dayUrl, env, comcigan);
-      if (!response.ok) return response;
-      days.push(await response.json());
+      comcigan ||= await fetchComciganWeek(comciganWeekForDate(date), env, sourceMode(url), ctx);
+      days.push(comciganDay(target, grade, className, env, comcigan));
     }
   }
   if (!weekly) return json(days[0]);
   const selected = days.find(day => day.date === date) || {...days[0], items: [], available: false};
-  return json({...selected, date, days, weekStart: dateParam(monday)});
+  return json({...selected, date, days, weekStart: dateParam(monday), ...checkedAgo(comcigan), ...env.TIMETABLE_KEEP ? {keep: true} : {}});
 }
 
-async function handleComciganTimetable(url, env, sharedWeek = null) {
+async function handleComciganTimetable(url, env) {
   const date = url.searchParams.get("date") || "";
   const grade = url.searchParams.get("grade") || "";
   const className = url.searchParams.get("class") || "";
@@ -660,14 +796,18 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
     });
   }
 
-  const data = sharedWeek || await fetchComciganWeek(weekNum, env, url.searchParams.get('fresh') === '1');
-  const classes = classNumbersFromComcigan(data, grade);
+  return json(comciganDay(date, grade, className, env, await fetchComciganWeek(weekNum, env, sourceMode(url))));
+}
+
+// One weekday of one class from a Comcigan snapshot, as a plain answer object.
+function comciganDay(date, grade, className, env, data) {
+  const classes = data.classes[Number(grade)];
   const dayIndex = getComciganDayIndex(date);
   const gradeNumber = Number(grade);
   const classNumber = Number(className);
 
   if (!classes.includes(classNumber)) {
-    return json({
+    return {
       ok: true,
       date,
       grade,
@@ -679,10 +819,8 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
       available: false,
       invalidClass: true,
       message: "선택한 반의 시간표가 없어요.",
-      updatedAt: data.response[data.codes.updateKey] || ""
-    }, 200, {
-      "Cache-Control": "no-store"
-    });
+      updatedAt: data.updatedAt
+    };
   }
 
   const dayData = data.dailyTimetable?.[gradeNumber]?.[classNumber]?.[dayIndex];
@@ -722,7 +860,7 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
     });
   }
 
-  return json({
+  return {
     ok: true,
     date,
     grade,
@@ -732,17 +870,15 @@ async function handleComciganTimetable(url, env, sharedWeek = null) {
     items,
     source: "comcigan",
     available: items.length > 0,
-    updatedAt: data.response[data.codes.updateKey] || ""
-  }, 200, {
-    "Cache-Control": "no-store"
-  });
+    updatedAt: data.updatedAt
+  };
 }
 
-async function handleTeacherTimetable(url, env) {
+async function handleTeacherTimetable(url, env, ctx) {
   const date=url.searchParams.get('date')||'',week=validDate(date)?comciganWeekForDate(date):null;
   const requested=url.searchParams.get('teacher')||'';
   if(week===null||!validDate(date)||!/^\d{0,3}$/.test(requested))return json({ok:false,error:'조회 날짜와 선생님을 확인해 주세요.'},400);
-  const data=await fetchComciganWeek(week,env,url.searchParams.get('fresh')==='1');
+  const data=await fetchComciganWeek(week,env,sourceMode(url),ctx);
   if(data.school.code!==40807)throw new HttpError('COMCIGAN_ERROR','학교 코드를 확인하지 못했어요.');
   const names=readTeacherNames(env.TEACHER_NAME_MAP,date,40807);
   const teachers=data.teachers.flatMap((name,id)=>id&&name?[{id:String(id),name:teacherDisplayName(name,id,names)}]:[]);
@@ -752,7 +888,7 @@ async function handleTeacherTimetable(url, env) {
   const days=Array.from({length:5},(_,i)=>{const d=new Date(monday);d.setUTCDate(d.getUTCDate()+i);return {date:dateParam(d),items:[]};});
   for(let day=1;day<=5;day++){
     const periods=new Map();
-    for(let grade=1;grade<=3;grade++)for(const classNumber of classNumbersFromComcigan(data,String(grade))){
+    for(let grade=1;grade<=3;grade++)for(const classNumber of data.classes[grade]){
       const daily=data.dailyTimetable?.[grade]?.[classNumber]?.[day],original=data.originalTimetable?.[grade]?.[classNumber]?.[day];
       if(daily&&(!Array.isArray(daily)||!Number.isInteger(Number(daily[0]))||Number(daily[0])<0||Number(daily[0])>16||daily.length>17))throw new HttpError('COMCIGAN_INVALID_RESPONSE','교사 시간표 형식을 확인하지 못했어요.');
       for(let period=1;period<=Number(daily?.[0]||0);period++){
@@ -765,7 +901,7 @@ async function handleTeacherTimetable(url, env) {
     }
     days[day-1].items=[...periods.values()].sort((a,b)=>a.period-b.period).map(item=>({period:item.period,subject:[...item.subjects].join(' / '),classLabel:[...item.classes].join(', '),location:[...item.locations].join(' / '),changed:item.changed}));
   }
-  return json({ok:true,date,school:data.school.name,schoolCode:40807,mode:'teacher',teachers,teacherId:selected,teacherName:teachers.find(t=>t.id===selected).name,weekStart:days[0].date,days,source:'comcigan'});
+  return json({ok:true,date,school:data.school.name,schoolCode:40807,mode:'teacher',teachers,teacherId:selected,teacherName:teachers.find(t=>t.id===selected).name,weekStart:days[0].date,days,source:'comcigan',...checkedAgo(data),...env.TIMETABLE_KEEP?{keep:true}:{}});
 }
 
 async function handleMeal(url, env) {
@@ -924,9 +1060,24 @@ async function handleMealRating(request, url, env) {
   });
 }
 
+// Every minute: fetch this and next week from Comcigan and NEIS so visitors only read storage.
+async function refreshStoredTimetables(env) {
+  const schoolCode = configuredSchoolCode(env), store = env.TIMETABLE_CACHE;
+  if (!schoolCode || !store) return;
+  const results = await Promise.allSettled([0, 1].flatMap(weekNum => [
+    fetchComciganWeekLive(weekNum, schoolCode).then(data => data.school.code === schoolCode ? {section: `comcigan-${schoolCode}`, monday: weekMonday(weekNum), data} : null),
+    fetchExamDates(weekMonday(weekNum), env).then(data => ({section: "exams", monday: weekMonday(weekNum), data}))
+  ]));
+  // A failed source keeps its earlier piece; its time stops moving, so readers fall back after a while.
+  const pieces = results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+  if (pieces.length) await writeStore(store, pieces);
+}
+
 export default {
-  async scheduled(event,env) {
-    const db=env.AUTH_DB; if(!db)return; const now=Date.now();
+  async scheduled(event,env,ctx) {
+    ctx.waitUntil(refreshStoredTimetables(env));
+    // Cleanup keeps its old five-minute pace while the timetable refresh runs every minute.
+    const db=env.AUTH_DB; if(!db||new Date(event.scheduledTime).getUTCMinutes()%5)return; const now=Date.now();
     await db.batch([db.prepare("DELETE FROM member_sessions WHERE expires_at<=? OR (persistent=0 AND last_seen<=?)").bind(now,now-7200000),db.prepare("DELETE FROM auth_attempts WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM auth_tokens WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM members WHERE email_verified=0 AND created_at<=?").bind(now-86400000),db.prepare("DELETE FROM admin_sessions WHERE expires_at<=? OR last_seen<=?").bind(now,now-900000),db.prepare("DELETE FROM admin_key_tickets WHERE expires_at<=?").bind(now),db.prepare("DELETE FROM admin_audit WHERE created_at<?").bind(now-7776000000)]);
   },
   async fetch(request, env, ctx) {
@@ -958,13 +1109,14 @@ export default {
           else if (url.pathname === "/api/meal") response = await handleMeal(url, env);
           else if (url.pathname === "/api/teacher-timetable") {
             const session=await memberSession(request,env);
-            response=!session?json({ok:false,error:'로그인 후 이용해 주세요.'},401):!isVerifiedStudent(session)?json({ok:false,error:'학생 인증 후 이용할 수 있어요.'},403):await handleTeacherTimetable(url,env);
+            response=!session?json({ok:false,error:'로그인 후 이용해 주세요.'},401):!isVerifiedStudent(session)?json({ok:false,error:'학생 인증 후 이용할 수 있어요.'},403):await handleTeacherTimetable(url,{...env,TIMETABLE_KEEP:session.persistent===1},ctx);
           }
           else {
             const session = await memberSession(request, env);
-            const timetableEnv = {...env, TEACHER_NAMES_VERIFIED: isVerifiedStudent(session)};
+            // "Keep me signed in" devices may keep the last timetable to show it at once next time.
+            const timetableEnv = {...env, TEACHER_NAMES_VERIFIED: isVerifiedStudent(session), TIMETABLE_KEEP: session?.persistent === 1};
             if (env.MEMBERSHIP_ENABLED === "true" && !session) response = await publicTimetable(url, env);
-            else response = await handleTimetable(url, timetableEnv);
+            else response = await handleTimetable(url, timetableEnv, ctx);
           }
         }
       } else {

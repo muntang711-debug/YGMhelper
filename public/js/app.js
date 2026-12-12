@@ -717,20 +717,57 @@ import { closeSelects, setupSelect } from "./custom-select.js";
 
   const weeklyContainer = document.getElementById("weekly-timetable");
   const weeklySkeleton = document.getElementById("weekly-skeleton");
-  let timetableModule;
-  let renderTimetable;
+  const WEEKDAYS = ["월", "화", "수", "목", "금"];
+  const LOCATION_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 8c0 4-5.5 8.5-5.5 8.5S4.5 12 4.5 8a5.5 5.5 0 1 1 11 0Z"/><circle cx="10" cy="8" r="1.75"/></svg>';
+  const MEMBERSHIP_GATE = '<div class="membership-gate"><h3>최신 시간표 확인하기</h3><p>로그인하고 컴시간 시간표를 확인하세요.</p><a class="primary-link" href="/login.html">로그인</a><a href="/signup.html">회원가입</a></div>';
 
-  function loadTimetableModule() {
-    return timetableModule ??= import("./weekly-timetable.jsx").catch(error => {
-      timetableModule = undefined;
-      throw error;
-    });
+  function lessonHtml(item) {
+    if (!item) return '<span class="no-lesson" aria-label="수업이 없어요"></span>';
+    const line = value => value ? `<span>${escapeHtml(value)}</span>` : "";
+    return `<div class="weekly-lesson"><strong>${escapeHtml(item.subject || "수업 정보가 없어요")}</strong>${line(item.classLabel)}${line(item.teacher && String(item.teacher).trim())}${item.location ? `<span class="weekly-location">${LOCATION_ICON}${escapeHtml(item.location)}</span>` : ""}</div>`;
+  }
+
+  function weeklyHtml(data, selectedDate) {
+    const days = Array.isArray(data.days) ? data.days : [];
+    if (data.preview && !days.some(day => day.items?.length)) return '<p class="weekly-message">NEIS 미리보기 자료가 없어요.</p>' + MEMBERSHIP_GATE;
+    if (days.length !== 5) return '<p class="weekly-message">주간 시간표가 없어요.</p>';
+    const periods = Math.min(16, Math.max(data.preview ? 7 : 0, ...days.flatMap(day => (day.items || []).map(item => Number(item.period)))));
+    if (!periods) return `<p class="weekly-message">${data.mode === "teacher" ? "선택한 선생님의 수업이 없어요." : "선택한 학급의 주간 시간표가 없어요."}</p>`;
+    const caption = data.mode === "teacher" ? `${data.teacherName} 교사 주간 시간표` : `${state.grade}학년 ${state.className}반 주간 시간표`;
+    const selected = day => day.date === selectedDate ? ' class="is-selected"' : "";
+    const head = days.map((day, index) => `<th scope="col"${selected(day)}>${WEEKDAYS[index]}<span>${Number(day.date.slice(4, 6))}.${Number(day.date.slice(6, 8))}</span></th>`).join("");
+    const rows = Array.from({length: periods}, (_, index) => {
+      const period = index + 1, obscured = data.preview && period > 1;
+      const cells = days.map(day => {
+        const item = day.items?.find(lesson => Number(lesson.period) === period);
+        const classes = [day.date === selectedDate && "is-selected", item?.changed && "is-changed"].filter(Boolean).join(" ");
+        return `<td${classes ? ` class="${classes}"` : ""}${item?.changed ? ' aria-label="변경된 수업"' : ""}>${lessonHtml(item)}</td>`;
+      }).join("");
+      return `<tr${obscured ? ' class="preview-obscured" aria-hidden="true"' : ""}><th scope="row">${period}</th>${cells}</tr>`;
+    }).join("");
+    return `<table class="weekly-table"><caption class="sr-only">${escapeHtml(caption)}</caption><thead><tr><th scope="col">교시</th>${head}</tr></thead><tbody>${rows}</tbody></table>${data.preview ? MEMBERSHIP_GATE : ""}`;
   }
 
   function renderWeeklyTimetable(data) {
-    renderTimetable({data, selectedDate: formatDateParam(state.date), grade: state.grade, className: state.className});
+    weeklyContainer.classList.toggle("is-preview", !!data.preview);
+    weeklyContainer.innerHTML = weeklyHtml(data, formatDateParam(state.date));
     weeklySkeleton.hidden = true;
     weeklyContainer.hidden = false;
+  }
+
+  // The last weekly timetable is kept on devices that stay signed in, so a return visit shows it at
+  // once while the network copy loads. Signing out removes it.
+  const TIMETABLE_CACHE = "ygmhelper-timetables-v1";
+  function readTimetableCache() {
+    try {
+      const entries = JSON.parse(storage.getItem(TIMETABLE_CACHE) || "[]");
+      return Array.isArray(entries) ? entries.filter(entry => Date.now() - entry.savedAt < 7 * 86400000) : [];
+    } catch { return []; }
+  }
+  function saveTimetable(key, data) {
+    const entries = readTimetableCache().filter(entry => entry.key !== key);
+    if (data.keep) entries.unshift({key, savedAt: Date.now(), data});
+    storage.setItem(TIMETABLE_CACHE, JSON.stringify(entries.slice(0, 6)));
   }
 
   function showTimetableLoading() {
@@ -842,14 +879,17 @@ import { closeSelects, setupSelect } from "./custom-select.js";
     if (!token) return;
     setStatus("timetable", "");
     document.querySelector(".weekly-section").hidden = false;
-
-
-    showTimetableLoading();
+    const kept = force ? null : readTimetableCache().find(entry => entry.key === weekKey)?.data;
+    if (kept) {
+      if (teacherMode) teacherSelect.setOptions(kept.teachers.map(t=>({value:t.id,label:t.name})),kept.teacherId);
+      renderWeeklyTimetable(kept);
+    } else showTimetableLoading();
     let success = false;
     try {
       const path = teacherMode ? "/api/teacher-timetable?date=" + formatDateParam(date) + "&teacher=" + encodeURIComponent(state.teacherId) : "/api/timetable?date=" + formatDateParam(date) + "&grade=" + grade + "&class=" + className + "&view=week";
-      const [data, view] = await Promise.all([fetchJson(force ? path + "&fresh=1" : path, {signal: token.signal}), loadTimetableModule()]);
+      const data = await fetchJson(force ? path + "&fresh=1" : path, {signal: token.signal});
       if (!token.current()) return;
+      saveTimetable(weekKey, data);
       if (teacherMode) { state.teacherId = data.teacherId; teacherSelect.setOptions(data.teachers.map(t=>({value:t.id,label:t.name})),data.teacherId); }
       if (!teacherMode && data.preview && lockToGuestClass() && !retry) {
         token.finish(true); await loadTimetable({force, retry: true}); return;
@@ -859,18 +899,33 @@ import { closeSelects, setupSelect } from "./custom-select.js";
         token.finish(true); await loadTimetable({force, retry: true}); return;
       }
 
-      renderTimetable ??= view.mountWeeklyTimetable(weeklyContainer);
       displayedTimetable = {key: teacherMode ? "teacher-" + classOptionsCacheKey(date,"teacher") + "-" + state.teacherId : weekKey, data};
       renderWeeklyTimetable(data); success = true;
+      if (data.checkedAgo > 15000) void checkLatestTimetable(path, weekKey, data);
     } catch (error) {
       if (!token.current()) return;
 
-      weeklySkeleton.hidden = true;
-      if (renderTimetable) renderTimetable(null);
-      else weeklyContainer.replaceChildren();
-      document.querySelector(".weekly-section").hidden = true;
+      // A kept copy stays on screen under the error; otherwise the table is cleared.
+      if (!kept) {
+        weeklySkeleton.hidden = true;
+        weeklyContainer.replaceChildren();
+        weeklyContainer.classList.remove("is-preview");
+        document.querySelector(".weekly-section").hidden = true;
+      }
       showLoadError("timetable", () => loadTimetable({force: true}));
     } finally { token.finish(success); }
+  }
+
+  // The first answer comes from storage at once; if it was checked a while ago, ask Comcigan once
+  // more in the background and redraw only if the week changed.
+  async function checkLatestTimetable(path, weekKey, shown) {
+    try {
+      const data = await fetchJson(path + "&check=1");
+      if (displayedTimetable?.data !== shown || JSON.stringify(data.days) === JSON.stringify(shown.days)) return;
+      displayedTimetable.data = data;
+      saveTimetable(weekKey, data);
+      renderWeeklyTimetable(data);
+    } catch { /* The stored answer stays on screen. */ }
   }
 
   function showLoadError(kind, retry) {
@@ -969,12 +1024,14 @@ import { closeSelects, setupSelect } from "./custom-select.js";
       if (!profile) return;
       const grade = String(profile.grade), className = String(profile.class);
       if (state.grade === grade && state.className === className) return;
+      // Saved here too, so the next visit asks for this class first instead of the old one.
       state.grade = grade; state.className = className;
+      storage.setItem("ygmhelper-grade", grade); storage.setItem("ygmhelper-class", className);
       gradeSelect?.set(grade);
       classSelect?.setOptions([{value: className, label: className + "반"}], className);
       void loadTimetable();
     }, {once: true});
-    window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있어요';if(event.detail.signedIn===false&&lockToGuestClass())void loadTimetable();});
+    window.addEventListener('membership-state',event=>{const button=document.querySelector('[data-timetable-mode="teacher"]');button.disabled=!event.detail.studentVerified;button.title=event.detail.studentVerified?'교사시간표':'학생 인증 후 이용할 수 있어요';if(event.detail.signedIn===false){storage.setItem(TIMETABLE_CACHE,"[]");if(lockToGuestClass())void loadTimetable();}});
     const cachedInitialClasses = readCachedClassOptions();
 
     classSelect = setupSelect(document.querySelector('[data-select="class"]'), {

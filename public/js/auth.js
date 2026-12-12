@@ -82,7 +82,7 @@ async function main(){
   document.querySelector('#account-user').textContent=session.user.username+'님';
   const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증을 마쳤어요.':session.user.studentVerificationBlocked?'학생 인증 시도가 차단됐어요.':'아직 인증하지 않았어요.';
   const studentLink=document.querySelector('#student-verify-link');if(studentLink)studentLink.hidden=!!session.user.studentVerified||!!session.user.studentVerificationBlocked;
-  document.querySelector('#logout').addEventListener('click',async()=>{try{await api('logout',{});location.replace('/');}catch(e){message(e.message,'error');}});
+  document.querySelector('#logout').addEventListener('click',async()=>{try{await api('logout',{});try{localStorage.removeItem('ygmhelper-timetables-v1');}catch{}location.replace('/');}catch(e){message(e.message,'error');}});
  }else if(usesBot){
   if(!config.sitekey){message('로봇 확인 설정을 준비하고 있어요.');return;}
   const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';

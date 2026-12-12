@@ -10,7 +10,7 @@ let csrf = null;
 
 const say = (text, tone = "") => { status.textContent = text; status.className = "profile-status" + (tone ? " is-" + tone : ""); };
 const range = (count, unit) => Array.from({length: count}, (_, i) => ({value: String(i + 1), label: i + 1 + unit}));
-const NUMBERS = range(50, "번");
+const NUMBERS = range(35, "번");
 
 function sync() {
   const grade = gradeSelect.get(), klass = classSelect.get();
@@ -55,7 +55,7 @@ async function load() {
     if (location.hash === "#student-profile") {
       box.scrollIntoView({block: "center"});
       if (profile) save.focus();
-      else { field("grade").querySelector(".select-trigger").focus(); say("학년·반·번호를 고르면 시간표가 내 반으로 열려요."); }
+      else field("grade").querySelector(".select-trigger").focus();
     }
   } catch {}
 }

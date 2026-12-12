@@ -142,7 +142,7 @@ export async function authHandler(request,env,ctx) {
   const grade=body.grade,klass=body.class,number=body.number;
   if(!Number.isInteger(grade)||grade<1||grade>3)return fail('학년을 확인해 주세요.',400,'grade');
   if(!Number.isInteger(klass)||klass<1||klass>CLASS_COUNTS[grade])return fail('반을 확인해 주세요.',400,'class');
-  if(!Number.isInteger(number)||number<1||number>50)return fail('번호를 확인해 주세요.',400,'number');
+  if(!Number.isInteger(number)||number<1||number>35)return fail('번호를 확인해 주세요.',400,'number');
   if(!await limit(env,'profile:'+session.id,20))return fail('잠시 후 다시 시도해 주세요.',429);
   await env.DB.prepare('UPDATE members SET student_grade=?,student_class=?,student_number=? WHERE id=?').bind(grade,klass,number,session.id).run();
   return reply({ok:true,studentProfile:{grade,class:klass,number}});

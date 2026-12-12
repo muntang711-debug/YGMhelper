@@ -2,7 +2,8 @@
 // The fill tracks the hold (linear, 1.2s), drains back at a speed that matches how far it got when
 // released early (up to 300ms, ease-out), and on completion the button turns solid and the trash
 // becomes a drawn check. The icon and the words stay one centred row: when the words change, the row
-// eases to the new width (so the icon glides sideways instead of jumping) and the new words pop into place. A plain click or Enter never fires it.
+// eases to the new width (so the icon glides sideways instead of jumping) and the new words pop into place.
+// A plain click or Enter never fires it.
 const HOLD_MS = 1200;
 const DRAIN_MS = 300;
 const LABEL_DELAY_MS = 150;

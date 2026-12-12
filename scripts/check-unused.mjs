@@ -14,7 +14,7 @@ const rel = file => path.relative(root, file).replaceAll('\\', '/');
 
 const publicFiles = walk(path.join(root, 'public'));
 const cssFiles = publicFiles.filter(f => f.endsWith('.css'));
-const pageFiles = publicFiles.filter(f => /\.(html|js|jsx|webmanifest)$/.test(f));
+const pageFiles = publicFiles.filter(f => /\.(html|js|webmanifest)$/.test(f));
 const serverFiles = walk(path.join(root, 'src')).filter(f => f.endsWith('.js'));
 const testFiles = walk(path.join(root, 'tests'));
 
@@ -59,7 +59,7 @@ for (const name of new Set([...cssText.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1
 
 // Functions declared in site or server code that nothing calls (tests count as callers).
 const allCode = [...pageFiles, ...serverFiles, ...testFiles].map(read).join('\n');
-for (const file of [...pageFiles, ...serverFiles].filter(f => /\.(js|jsx)$/.test(f))) {
+for (const file of [...pageFiles, ...serverFiles].filter(f => f.endsWith('.js'))) {
   for (const [, name] of read(file).matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)/g)) {
     if (countJs(allCode, name) <= 1) problems.push(`unused function ${name} (${rel(file)})`);
   }

@@ -507,8 +507,8 @@ import { closeSelects, setupSelect } from "./custom-select.js";
         ${menuName ? `<p class="allergen-menu-name">${escapeHtml(menuName)}</p>` : ""}
         <div class="allergen-scroll">
           <div class="allergen-list">
-            ${numbers.length ? numbers.map((number, index) => `
-              <div class="allergen-row is-used" style="--allergen-index:${index}">
+            ${numbers.length ? numbers.map((number) => `
+              <div class="allergen-row is-used">
                 <span class="allergen-number">${number}</span>
                 <span class="allergen-name">${escapeHtml(ALLERGENS[number])}</span>
               </div>`).join("") : '<div class="allergen-empty">표시된 알레르기 번호가 없어요.</div>'}
@@ -542,8 +542,8 @@ import { closeSelects, setupSelect } from "./custom-select.js";
         </div>
         <div class="allergen-scroll">
           <div class="allergen-list">
-            ${Object.entries(ALLERGENS).map(([number, name], index) => `
-              <div class="allergen-row${numbers.includes(Number(number)) ? " is-used" : ""}" style="--allergen-index:${index}">
+            ${Object.entries(ALLERGENS).map(([number, name]) => `
+              <div class="allergen-row${numbers.includes(Number(number)) ? " is-used" : ""}">
                 <span class="allergen-number">${number}</span>
                 <span class="allergen-name">${escapeHtml(name)}</span>
                 ${numbers.includes(Number(number)) ? '<span class="allergen-used">오늘 사용</span>' : ""}
@@ -652,7 +652,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
         busy = true; syncButtons();
         try {
           const data = await fetchJson("/api/meal-rating", {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf}, signal: token.signal,
-            body: JSON.stringify({date: ratingDate, rating: Number(button.dataset.rating)})});
+            body: JSON.stringify({date: ratingDate, rating: button.classList.contains("is-selected") ? null : Number(button.dataset.rating)})});
           if (!live()) return;
           updateMealRatingPanel(panel, data); showStatus("");
         } catch (error) { if (live()) showStatus(error.message || "평가를 저장하지 못했어요. 다시 선택해 주세요."); }

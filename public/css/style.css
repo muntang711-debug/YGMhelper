@@ -562,8 +562,6 @@ body.modal-open { overflow: hidden; }
   min-height: 44px;
   padding: 6px 12px;
   border-radius: var(--radius-m);
-  opacity: 0;
-  animation: fade-in var(--dur-base) var(--ease) calc(var(--allergen-index, 0) * 12ms) forwards;
 }
 .allergen-row.is-used { background: var(--accent-soft); }
 .allergen-number { color: var(--text-tertiary); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -571,7 +569,6 @@ body.modal-open { overflow: hidden; }
 .allergen-name { font-size: 15px; font-weight: 500; }
 .allergen-row.is-used .allergen-name { font-weight: 600; }
 .allergen-used { color: var(--accent-text); font-size: 12px; font-weight: 600; }
-.allergen-dialog.is-closing .allergen-row { animation: none; opacity: 1; }
 
 /* ---------- Install dialog (install.js): reuses the allergen dialog shell ---------- */
 .allergen-dialog.install-dialog { padding-bottom: max(24px, env(safe-area-inset-bottom)); word-break: keep-all; }
@@ -847,7 +844,7 @@ body.modal-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .meal-item, .allergen-row, .allergen-backdrop { opacity: 1 !important; }
+  .meal-item, .allergen-backdrop { opacity: 1 !important; }
 }
 
 /* ---------- Skip link and policy footer (every page) ---------- */
@@ -904,12 +901,14 @@ main:focus { outline: none; }
 .app-banner.is-closing .app-banner-dialog { animation: dialog-pop-out 200ms var(--ease) forwards; }
 .app-banner-poster { display: block; width: 100%; height: auto; }
 .app-banner-dialog:focus { outline: none; }
-.app-banner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 12px 12px max(8px, env(safe-area-inset-bottom)); }
+.app-banner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); }
 .app-banner-install { grid-column: 1 / -1; }
-.app-banner-install, .app-banner-later { min-height: 48px; border-radius: var(--radius-l); font: 600 16px/1.25 var(--font); cursor: pointer; }
+.app-banner-install, .app-banner-later { min-height: 54px; border-radius: var(--radius-l); font: 600 17px/1.25 var(--font); cursor: pointer; transition: background-color var(--dur-base) var(--ease); }
 .app-banner-install { background: var(--accent); color: var(--accent-contrast); }
-.app-banner-later { min-height: 40px; background: transparent; color: var(--text-sub); font-size: 14px; font-weight: 500; }
+.app-banner-later { min-height: 52px; background: var(--surface-muted); color: var(--text-sub); font-size: 16px; }
+:root[data-theme="dark"] .app-banner-later { background: var(--grey-200); }
 @media (hover: hover) and (pointer: fine) {
   .app-banner-install:hover { filter: brightness(.94); }
-  .app-banner-later:hover { color: var(--text); }
+  .app-banner-later:hover { color: var(--text); background: var(--grey-200); }
+  :root[data-theme="dark"] .app-banner-later:hover { background: var(--grey-300); }
 }

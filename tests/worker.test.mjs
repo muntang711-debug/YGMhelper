@@ -143,6 +143,15 @@ test('rating limits are enforced before writes',async t=>{
   assert.equal((await worker.fetch(request('/api/meal-rating',vote({voterId:'11111111-1111-4111-8111-111111111111'})),env)).status,429);
   assert.equal(env.sqlite.prepare('SELECT COUNT(*) AS n FROM meal_ratings').get().n,1);
 });
+test('a null rating withdraws only the member\'s own vote and updates the aggregate',async t=>{
+  quiet(t);mockMeal(t);const env=ratingEnvironment(t);
+  env.sqlite.prepare("INSERT INTO meal_ratings (date, voter_key, rating) VALUES (?, 'other-voter', 3)").run(today);
+  assert.equal((await worker.fetch(request('/api/meal-rating',vote({rating:5})),env)).status,200);
+  const r=await worker.fetch(request('/api/meal-rating',vote({rating:null})),env);assert.equal(r.status,200);
+  const body=await r.json();assert.equal(body.myRating,null);assert.equal(body.total,1);assert.equal(body.counts['5'],0);assert.equal(body.counts['3'],1);
+  assert.equal(env.sqlite.prepare('SELECT COUNT(*) AS n FROM meal_ratings').get().n,1);
+  assert.equal((await worker.fetch(request('/api/meal-rating',vote({rating:null,date:'20990101'})),env)).status,403);
+});
 test('oversized, invalid media, cross-origin and invalid rating requests',async t=>{
   quiet(t);const env=ratingEnvironment(t);
   assert.equal((await worker.fetch(request('/api/meal-rating',vote({extra:'x'.repeat(3000)})),env)).status,413);

@@ -88,7 +88,10 @@ async function main(){
  }else if(usesBot){
   if(!config.sitekey){message('로봇 확인 설정을 준비하고 있어요.');return;}
   const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-  script.addEventListener('load',()=>{widget=window.turnstile.render('#robot-check',{sitekey:config.sitekey,action,theme:document.documentElement.dataset.theme||'auto',callback:()=>{turnstileReady=true;enable();},'expired-callback':()=>{turnstileReady=false;enable();},'error-callback':()=>{turnstileReady=false;enable();message('로봇 확인을 불러오지 못했어요. 새로고침해 주세요.','error');}});});
+  // The robot check is drawn again in the new colours when the theme changes; it checks again on its own.
+  const renderCheck=()=>{widget=window.turnstile.render('#robot-check',{sitekey:config.sitekey,action,theme:document.documentElement.dataset.theme||'auto',callback:()=>{turnstileReady=true;enable();},'expired-callback':()=>{turnstileReady=false;enable();},'error-callback':()=>{turnstileReady=false;enable();message('로봇 확인을 불러오지 못했어요. 새로고침해 주세요.','error');}});};
+  script.addEventListener('load',renderCheck);
+  document.addEventListener('ygm:theme',()=>{if(widget==null)return;window.turnstile.remove(widget);turnstileReady=false;enable();renderCheck();});
   script.addEventListener('error',()=>message('로봇 확인을 불러오지 못했어요.','error'));document.head.append(script);
  }
  enable();

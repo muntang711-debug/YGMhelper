@@ -1,4 +1,4 @@
-import { civilDate, kstToday, timetableDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, reloadKeepingView, takeKeptView } from "./common.js";
+import { civilDate, kstToday, timetableDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, setupTheme } from "./common.js";
 import { mountBottomBar } from "./bottom-bar.js";
 import { closeSelects, setupSelect } from "./custom-select.js";
 
@@ -15,7 +15,6 @@ import { closeSelects, setupSelect } from "./custom-select.js";
     date: kstToday(),
     grade: /^[1-3]$/.test(storage.getItem("ygmhelper-grade") || "") ? storage.getItem("ygmhelper-grade") : "1",
     className: /^\d{1,2}$/.test(storage.getItem("ygmhelper-class") || "") ? storage.getItem("ygmhelper-class") : "1",
-    theme: null,
     calendarMonth: civilDate(kstToday().getUTCFullYear(), kstToday().getUTCMonth(), 1),
     calendarOpen: false,
     calendarDraftDate: kstToday()
@@ -30,9 +29,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
   ];
 
   const els = {
-    root: document.documentElement,
     body: document.body,
-    themeToggle: document.getElementById("theme-toggle"),
     viewSwitch: document.querySelector(".bottom-bar"),
     dateControl: document.querySelector(".global-toolbar .date-control"),
     views: {
@@ -107,34 +104,6 @@ import { closeSelects, setupSelect } from "./custom-select.js";
         <ul>${SKELETON_ROWS.map(([width, pill]) => `<li><i style="width:${width}%"></i>${pill ? "<b></b>" : ""}</li>`).join("")}</ul>
         <div class="meal-skeleton-foot"><i></i><b></b></div>
       </div>`;
-  }
-
-  function resolveInitialTheme() {
-    const saved = storage.getItem("ygmhelper-theme");
-    if (saved === "light" || saved === "dark") return saved;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-
-  function applyTheme(theme) {
-    state.theme = theme;
-    els.root.dataset.theme = theme;
-  }
-
-  function initTheme() {
-    applyTheme(resolveInitialTheme());
-
-    // The new theme is saved and the page reloads into it, on the same date, tab and timetable mode.
-    els.themeToggle.addEventListener("click", () => {
-      storage.setItem("ygmhelper-theme", state.theme === "dark" ? "light" : "dark");
-      reloadKeepingView({date: formatDateParam(state.date), mobileView: state.mobileView, timetableMode: state.timetableMode, teacherId: state.teacherId});
-    });
-
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    media.addEventListener?.("change", () => {
-      if (!storage.getItem("ygmhelper-theme")) {
-        applyTheme(media.matches ? "dark" : "light");
-      }
-    });
   }
 
   function closeDatePicker() {
@@ -964,13 +933,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
   }
 
   function init() {
-    initTheme();
-    // After a theme reload, come back to the date the visitor was on.
-    const kept = takeKeptView();
-    if (/^\d{8}$/.test(kept?.date || "")) {
-      const date = civilDate(Number(kept.date.slice(0, 4)), Number(kept.date.slice(4, 6)) - 1, Number(kept.date.slice(6, 8)));
-      if (isDateSelectable(date)) { state.date = date; state.calendarDraftDate = date; state.calendarMonth = startOfMonth(date); }
-    }
+    setupTheme();
     renderDateControl();
     document.querySelectorAll(".data-refresh").forEach(refresh => refresh.addEventListener("click", async event => {
       const button = event.currentTarget;
@@ -1108,16 +1071,6 @@ import { closeSelects, setupSelect } from "./custom-select.js";
     window.addEventListener("focus", resume);
     window.setInterval(() => { if (lastToday !== formatDateParam(kstToday())) resume(); }, 60000);
 
-    // After a theme reload, come back to the tab and timetable mode the visitor was on.
-    if (kept?.mobileView === "timetable" && window.innerWidth <= 760) els.viewSwitch.querySelector('[data-view="timetable"]')?.click();
-    if (kept?.timetableMode === "teacher") {
-      // The teacher button turns on only once membership says the visitor is a verified student.
-      window.addEventListener("membership-state", event => {
-        if (!event.detail.studentVerified) return;
-        state.teacherId = String(kept.teacherId || "");
-        document.querySelector('[data-timetable-mode="teacher"]')?.click();
-      }, {once: true});
-    }
     refreshData();
   }
 

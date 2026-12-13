@@ -81,7 +81,7 @@
 .check-label input:disabled + .check-mark { opacity: .3; }
 .check-label small { margin-left: 4px; color: var(--accent-text); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .check-label.is-invalid .check-mark { box-shadow: inset 0 0 0 1.5px var(--danger); }
-.remember-choice { align-items: center; min-height: 48px; margin: 0; }
+.remember-choice { align-items: center; min-height: 48px; margin: 18px 0 0; }
 .remember-choice > span:last-child { display: flex; flex-direction: column; gap: 2px; }
 .remember-choice small { margin: 0; color: var(--text-soft); font-weight: 400; }
 

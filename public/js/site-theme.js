@@ -1,2 +1,3 @@
-import {setupTheme} from './common.js';
+import {setupPressFeedback, setupTheme} from './common.js';
 setupTheme();
+setupPressFeedback();

@@ -46,7 +46,7 @@
   cursor: pointer;
   transition: color var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease);
 }
-.password-toggle:hover { color: var(--text-sub); background: var(--grey-200); }
+@media (hover: hover) and (pointer: fine) { .password-toggle:hover { color: var(--text-sub); background: var(--grey-200); } }
 .password-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .password-eye-off { display: none; }
 .password-toggle[aria-pressed="true"] .password-eye { display: none; }
@@ -105,7 +105,7 @@
   transition: opacity var(--dur-base) var(--ease);
 }
 .auth-submit::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press-overlay); opacity: 0; transition: opacity var(--dur-fast) var(--ease); pointer-events: none; }
-.auth-submit:not(:disabled):active::after { opacity: .5; }
+@media (hover: hover) and (pointer: fine) { .auth-submit:not(:disabled):active::after { opacity: .5; } }
 .auth-submit:disabled { opacity: .3; cursor: default; }
 .auth-submit[aria-busy="true"] { cursor: progress; color: transparent; }
 .auth-submit[aria-busy="true"]::before {
@@ -278,7 +278,7 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .legal-toc ol { padding: 0; list-style: none; columns: 2; column-gap: 32px; }
 .legal-toc li { font-size: 14px; line-height: 2; }
 .legal-toc a { color: var(--text-sub); text-decoration: none; }
-.legal-toc a:hover { color: var(--accent-text); text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .legal-toc a:hover { color: var(--accent-text); text-decoration: underline; } }
 .legal-table { margin: 12px 0; overflow-x: auto; border-radius: var(--radius-xl); box-shadow: inset 0 0 0 1px var(--line); }
 .legal-table table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
 .legal-table th, .legal-table td { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; color: var(--text-sub); }
@@ -331,7 +331,7 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .code-status.is-success { color: var(--success-text) !important; font-weight: 500; }
 .code-actions { margin-top: 4px; text-align: center; }
 .text-button { min-height: 44px; padding: 0 12px; border-radius: var(--radius-m); background: transparent; color: var(--accent-text); font: 600 15px/1.25 var(--font); cursor: pointer; transition: background-color var(--dur-base) var(--ease); }
-.text-button:hover:not(:disabled) { background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) { .text-button:hover:not(:disabled) { background: var(--surface-muted); } }
 .text-button:disabled { color: var(--text-tertiary); cursor: default; font-variant-numeric: tabular-nums; }
 .password-step { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); animation: fade-up var(--dur-slow) var(--ease) both; }
 .password-step h2 { margin: 0 0 4px; }

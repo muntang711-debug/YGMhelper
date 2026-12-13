@@ -100,6 +100,7 @@ function fieldError(input, text) {
   if (!note) { note = document.createElement("p"); note.className = "field-error"; note.id = input.id + "-error"; field.after(note); }
   note.textContent = text;
   input.setAttribute("aria-describedby", note.id);
+  field.classList.remove("auth-shake"); void field.offsetWidth; field.classList.add("auth-shake");
 }
 function clearError(input) {
   input.closest(".auth-field").classList.remove("is-invalid");

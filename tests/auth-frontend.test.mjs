@@ -68,8 +68,25 @@ test('submitting a visible password restores its password type before the API re
  w.turnstile={render(selector,options){options.callback();return 1;},getResponse(){return 'fixture';},reset(){}};
  w.eval(script);await new Promise(r=>setTimeout(r,0));w.document.querySelector('script[src*=challenges]').dispatchEvent(new w.Event('load'));
  w.document.querySelector('#username').value='test_user';w.document.querySelector('#password').value='a-long-test-password';w.document.querySelector('.password-toggle').click();
+ w.document.querySelector('form [type=submit]').dispatchEvent(new w.Event('pointerdown',{bubbles:true}));
  w.document.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,0));
  assert.equal(calls[1].passwordType,'password');assert.equal(JSON.parse(calls[1].options.body).password,'a-long-test-password');
+});
+
+test('autofill cannot submit the login form until the person presses login or types the password',async t=>{
+ const html=await fs.readFile(new URL('../public/login.html',import.meta.url),'utf8');const dom=new JSDOM(html,{url:'https://ygmhelper.xyz/login',runScripts:'outside-only'});t.after(()=>dom.window.close());const w=dom.window,calls=[];
+ w.fetch=async url=>{calls.push(url);return url.endsWith('/config')?Response.json({ok:true,passwordAuthAvailable:true,sitekey:'fixture'}):Response.json({ok:false,error:'fixture login rejected'},{status:401});};
+ let robot;w.turnstile={render(selector,options){robot=options;options.callback();return 1;},getResponse(){return 'fixture';},reset(){robot.callback();}};
+ w.eval(script);await new Promise(r=>setTimeout(r,0));w.document.querySelector('script[src*=challenges]').dispatchEvent(new w.Event('load'));
+ const form=w.document.querySelector('form'),password=w.document.querySelector('#password'),button=form.querySelector('[type=submit]');
+ const submit=async()=>{form.dispatchEvent(new w.Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,0));};
+ const enter=()=>password.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+ w.document.querySelector('#username').value='test_user';password.value='a-long-test-password';password.dispatchEvent(new w.InputEvent('input',{bubbles:true}));
+ await submit();enter();await submit();assert.equal(calls.length,1);
+ password.dispatchEvent(new w.KeyboardEvent('keydown',{key:'d',bubbles:true}));password.value+='d';password.dispatchEvent(new w.InputEvent('input',{bubbles:true,inputType:'insertText'}));
+ enter();await submit();assert.equal(calls.length,2);
+ await submit();assert.equal(calls.length,2);
+ button.dispatchEvent(new w.Event('pointerdown',{bubbles:true}));await submit();assert.equal(calls.length,3);
 });
 
 test('recovery token is removed from the URL and is not sent on page load',async t=>{

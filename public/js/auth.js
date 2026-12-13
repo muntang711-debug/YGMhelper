@@ -52,8 +52,19 @@ async function api(path,body){
  const r=await fetch('/api/auth/'+path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const b=await r.json();if(!r.ok||!b.ok){const error=Error(b.error||'요청을 처리하지 못했어요.');error.field=b.field;error.code=b.code;throw error;}return b;
 }
+// Password managers can fill and submit in one step, before "로그인 유지" can be chosen.
+// Login only goes ahead after a press on the button, or Enter after typing the password by hand.
+let pressedAt=-1e9,typedPassword=false,passwordKeyAt=-1e9;
+if(action==='login'){
+ const password=form.elements.namedItem('password');
+ password.addEventListener('keydown',event=>{passwordKeyAt=event.timeStamp;});
+ password.addEventListener('input',event=>{typedPassword=!!event.inputType&&event.timeStamp-passwordKeyAt<1000;});
+ button.addEventListener('pointerdown',event=>{pressedAt=event.timeStamp;});
+ form.addEventListener('keydown',event=>{if(event.target===button?event.key==='Enter'||event.key===' ':event.key==='Enter'&&typedPassword)pressedAt=event.timeStamp;});
+}
 form?.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||finished)return;
+ if(action==='login'){if(event.timeStamp-pressedAt>2000)return;pressedAt=-1e9;}
  if(!validate())return;
  if(!config||config.passwordAuthAvailable===false){message('회원 기능을 준비하고 있어요. 잠시 후 다시 시도해 주세요.','error');return;}
  if(usesBot&&!turnstileReady){message('로봇 확인을 완료해 주세요.','error');return;}

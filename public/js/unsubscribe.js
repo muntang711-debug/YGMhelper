@@ -11,15 +11,17 @@ if (!token) {
 }
 button.addEventListener("click", async () => {
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   status.textContent = "";
   try {
     const response = await fetch("/api/auth/unsubscribe?t=" + encodeURIComponent(token), {method: "POST", cache: "no-store"});
     const body = await response.json();
     if (!response.ok || !body.ok) throw new Error(body.error || "처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
-    copy.textContent = "수신 거부했어요. 앞으로 광고성 이메일을 보내지 않아요. 처리 결과는 메일로도 알려 드려요.";
+    copy.textContent = "수신 거부했어요.";
     button.hidden = true;
   } catch (error) {
     status.textContent = error.message;
     button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 });

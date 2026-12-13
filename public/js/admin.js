@@ -52,8 +52,8 @@ function table(headers){const wrap=node('div',undefined,'admin-table-wrap'),tabl
 function label(body){const names=[...body.parentNode.tHead.rows[0].cells].map(th=>th.textContent);for(const row of body.rows)for(const cell of row.cells)if(cell.colSpan===1&&!cell.querySelector('.admin-row-actions'))cell.dataset.label=names[cell.cellIndex];}
 function button(label,task){const el=node('button',label);el.type='button';el.addEventListener('click',()=>{void perform(el,task);});return el;}
 async function perform(button,task){
- if(busy)return;busy=true;button.disabled=true;status('처리하고 있어요.');
- try{await task();busy=false;await load();status('처리했어요.');}catch(error){status(error.message,true);}finally{busy=false;if(button.isConnected)button.disabled=false;}
+ if(busy)return;busy=true;button.disabled=true;button.setAttribute('aria-busy','true');status('');
+ try{await task();busy=false;await load();status('처리했어요.');}catch(error){status(error.message,true);}finally{busy=false;if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy');}}
 }
 function profile(member){return [[member.student_grade,'학년'],[member.student_class,'반'],[member.student_number,'번']].filter(([value])=>value!=null).map(([value,unit])=>value+unit).join(' ');}
 // On phones a member is one line; tapping the name opens the rest of the row in place.
@@ -71,12 +71,12 @@ function marketing(member){
 // Promotional mail: the first press arms the button, the second sends batch after batch until no one is left.
 function renderCampaign(c){
  const box=node('div',undefined,'admin-campaign');
- box.append(node('strong',c.subject),node('p',`보낼 사람 ${c.pending}명 · 보낸 사람 ${c.sent}명`),node('p',!c.ready?'수신 거부 키나 메일 발송 설정이 없어 보낼 수 없어요.':!c.windowOpen?'광고 메일은 오전 8시부터 오후 9시 전까지만 보낼 수 있어요.':'마케팅 수신에 동의한 회원에게만 보내요.','admin-note'));
+ const count=node('p',`보낼 사람 ${c.pending}명 · 보낸 사람 ${c.sent}명`);box.append(node('strong',c.subject),count,node('p',!c.ready?'수신 거부 키나 메일 발송 설정이 없어 보낼 수 없어요.':!c.windowOpen?'광고 메일은 오전 8시부터 오후 9시 전까지만 보낼 수 있어요.':'마케팅 수신에 동의한 회원에게만 보내요.','admin-note'));
  if(c.ready&&c.windowOpen&&c.pending>0){
   const send=node('button',`${c.pending}명에게 보내기`);send.type='button';
   send.addEventListener('click',()=>{
    if(!send.dataset.armed){send.dataset.armed='1';send.textContent=`한 번 더 누르면 ${c.pending}명에게 보내요`;return;}
-   void perform(send,async()=>{let left;do{const r=await api('campaign',{campaign:c.id});if(r.failed)throw new Error(`${r.sent}명에게 보낸 뒤 발송이 실패했어요. 잠시 후 다시 시도해 주세요.`);left=r.remaining;status(`보내고 있어요. ${left}명 남았어요.`);}while(left>0);});
+   void perform(send,async()=>{let left;do{const r=await api('campaign',{campaign:c.id});if(r.failed)throw new Error(`${r.sent}명에게 보낸 뒤 발송이 실패했어요. 잠시 후 다시 시도해 주세요.`);left=r.remaining;count.textContent=`보낼 사람 ${left}명 · 보낸 사람 ${c.sent+c.pending-left}명`;}while(left>0);});
   });
   box.append(send);
  }
@@ -100,14 +100,14 @@ function renderBlocks(data){
 }
 const actionNames={login:'관리자 로그인','reset-attempts':'인증 시도 초기화','verify-student':'학생 인증 처리','revoke-student':'학생 인증 해제','revoke-sessions':'회원 세션 종료','unblock-ip':'IP 차단 해제','otp-enabled':'OTP 등록'};
 function renderAudit(data){const body=table(['작업','대상','시각']);for(const item of data.events){const row=node('tr');row.append(node('td',actionNames[item.action]||item.action),node('td',item.target),node('td',time(item.created_at)));body.append(row);}label(body);}
-async function load(){
- if(busy||!csrf)return;busy=true;status('불러오고 있어요.');clearEnrollment();$('#admin-list').replaceChildren();$('#admin-otp-setup').hidden=section!=='otp';$('.admin-pagination').hidden=section==='otp'||section==='campaign';
+async function load(trigger){
+ if(busy||!csrf)return;busy=true;trigger?.setAttribute('aria-busy','true');status('');clearEnrollment();$('#admin-list').replaceChildren();$('#admin-otp-setup').hidden=section!=='otp';$('.admin-pagination').hidden=section==='otp'||section==='campaign';
  try{if(section==='otp'){const data=await api('session');otpEnabled=data.otpEnabled;$('#admin-otp-state').textContent=otpEnabled?'OTP가 등록되어 있어요.':'인증 앱에 QR 코드를 등록한 뒤 6자리 번호로 확인해 주세요.';$('#otp-reveal').hidden=otpEnabled;}
  else{const data=await api(section+(cursor?'?cursor='+encodeURIComponent(cursor):''));nextCursor=data.nextCursor;$('#admin-next').hidden=!nextCursor;if(section==='members')renderMembers(data);else if(section==='campaign')renderCampaign(data.campaign);else if(section==='ip-blocks')renderBlocks(data);else renderAudit(data);}status('');}
- catch(error){status(error.message,true);}finally{busy=false;}
+ catch(error){status(error.message,true);}finally{busy=false;trigger?.removeAttribute('aria-busy');}
 }
 document.querySelectorAll('[data-section]').forEach(button=>button.addEventListener('click',()=>{if(busy)return;section=button.dataset.section;cursor='';document.querySelectorAll('[data-section]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));void load();}));
-$('#admin-refresh').addEventListener('click',()=>{cursor='';void load();});$('#admin-next').addEventListener('click',()=>{if(nextCursor&&!busy){cursor=nextCursor;void load();}});
+$('#admin-refresh').addEventListener('click',event=>{cursor='';void load(event.currentTarget);});$('#admin-next').addEventListener('click',event=>{if(nextCursor&&!busy){cursor=nextCursor;void load(event.currentTarget);}});
 $('#admin-logout').addEventListener('click',async()=>{if(busy)return;try{await api('logout',{});csrf=null;showLogin();}catch(error){status(error.message,true);}});
 $('#otp-reveal').addEventListener('click',async()=>{if(busy)return;busy=true;try{const data=await api('otp-setup',{});renderOtpQr(data.qr);$('#otp-seed').value=data.secret;$('#otp-enrollment').hidden=false;status('');}catch(error){clearEnrollment();status(error.message,true);}finally{busy=false;}});
 $('#otp-confirm-form').addEventListener('submit',async event=>{event.preventDefault();if(busy)return;const code=$('#otp-confirm-code').value.trim();if(!/^\d{6}$/.test(code)){status('OTP 6자리를 입력해 주세요.',true);return;}busy=true;try{await api('otp-confirm',{code});busy=false;await load();status('OTP를 등록했어요.');}catch(error){status(error.message,true);}finally{busy=false;$('#otp-confirm-code').value='';}});

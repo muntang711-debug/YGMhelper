@@ -62,7 +62,7 @@ async function load() {
 
 save.addEventListener("click", async () => {
   const body = {grade: Number(gradeSelect.get()), class: Number(classSelect.get()), number: Number(numberSelect.get())};
-  save.disabled = true; say("저장하고 있어요.");
+  save.disabled = true; save.setAttribute("aria-busy", "true"); say("");
   try {
     const r = await fetch("/api/auth/student-profile", {method: "POST", credentials: "same-origin", cache: "no-store", headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf || ""}, body: JSON.stringify(body)});
     const b = await r.json().catch(() => ({}));
@@ -70,7 +70,7 @@ save.addEventListener("click", async () => {
     say(`${b.studentProfile.grade}학년 ${b.studentProfile.class}반 ${b.studentProfile.number}번으로 저장했어요.`, "success");
   } catch (error) {
     say(error.message || "저장하지 못했어요. 잠시 후 다시 시도해 주세요.", "error");
-  } finally { sync(); }
+  } finally { save.removeAttribute("aria-busy"); sync(); }
 });
 
 void load();

@@ -20,7 +20,7 @@ function clearError(input){
  const wrapper=input.closest('.auth-field,.check-label');wrapper?.classList.remove('is-invalid','auth-shake');input.removeAttribute('aria-invalid');
  const error=document.getElementById(input.id+'-error');error?.remove();describe(input,input.id+'-error',false);
 }
-// Keep other descriptions (consent notices, the strength meter) when an error message comes and goes.
+// Keep other descriptions (consent notices, the password rules) when an error message comes and goes.
 function describe(input,id,on){
  const ids=(input.getAttribute('aria-describedby')||'').split(/\s+/).filter(x=>x&&x!==id);if(on)ids.push(id);
  if(ids.length)input.setAttribute('aria-describedby',ids.join(' '));else input.removeAttribute('aria-describedby');
@@ -69,7 +69,7 @@ form?.addEventListener('submit',async event=>{
  if(!config||config.passwordAuthAvailable===false){message('회원 기능을 준비하고 있어요. 잠시 후 다시 시도해 주세요.','error');return;}
  if(usesBot&&!turnstileReady){message('로봇 확인을 완료해 주세요.','error');return;}
  document.querySelectorAll('.password-toggle[aria-pressed="true"]').forEach(toggle=>toggle.click());
- const fields=new FormData(form);busy=true;enable();button.setAttribute('aria-busy','true');message('처리하고 있어요.');
+ const fields=new FormData(form);busy=true;enable();button.setAttribute('aria-busy','true');message('');
  try{
   const data=await api(action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),terms:fields.has('terms'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),...(action==='signup'?{marketing:fields.has('marketing')}:{}),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
   finished=true;linkToken='';

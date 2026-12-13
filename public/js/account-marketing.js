@@ -27,7 +27,7 @@ async function load() {
 
 box?.addEventListener("change", async () => {
   const wanted = box.checked;
-  box.disabled = true; say("저장하고 있어요.");
+  box.disabled = true; say("");
   try {
     const r = await fetch("/api/auth/marketing", {
       method: "POST", credentials: "same-origin", cache: "no-store",
@@ -38,7 +38,6 @@ box?.addEventListener("change", async () => {
     if (!r.ok || !b.ok) throw Error(b.error || "수신 설정을 바꾸지 못했어요.");
     box.checked = b.marketingEmail;
     state.textContent = describe(b.marketingEmail, b.marketingEmailAt);
-    say("처리 결과를 이메일로도 보내 드렸어요.", "success");
   } catch (error) {
     box.checked = !wanted;
     say(error.message || "수신 설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.", "error");

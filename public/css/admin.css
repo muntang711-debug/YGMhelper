@@ -86,4 +86,4 @@
   .admin-content button:not(.auth-submit):not(.admin-row-toggle):not(:disabled):not([aria-pressed="true"]):hover { background: var(--grey-200); color: var(--text); }
   .admin-methods button:not(.auth-submit):not(:disabled):not([aria-pressed="true"]):hover { background: transparent; }
 }
-.admin-content button:not(.auth-submit):not(:disabled):active { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, .06); }
+@media (hover: hover) and (pointer: fine) { .admin-content button:not(.auth-submit):not(:disabled):active { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, .06); } }

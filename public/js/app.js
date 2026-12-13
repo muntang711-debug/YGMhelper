@@ -1,4 +1,4 @@
-import { civilDate, kstToday, timetableDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, setupTheme } from "./common.js";
+import { civilDate, kstToday, timetableDate, dateParam, selectableRange, parseMealText, createSafeStorage, createRequestTracker, setupPressFeedback, setupTheme } from "./common.js";
 import { mountBottomBar } from "./bottom-bar.js";
 import { closeSelects, setupSelect } from "./custom-select.js";
 
@@ -934,6 +934,7 @@ import { closeSelects, setupSelect } from "./custom-select.js";
 
   function init() {
     setupTheme();
+    setupPressFeedback();
     renderDateControl();
     document.querySelectorAll(".data-refresh").forEach(refresh => refresh.addEventListener("click", async event => {
       const button = event.currentTarget;

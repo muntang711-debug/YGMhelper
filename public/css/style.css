@@ -44,6 +44,7 @@
   --warning-text: #9a5100;
   --dim: rgba(0, 0, 0, .2);
   --press-overlay: rgba(0, 0, 0, .26);
+  --press-brightness: .9;         /* touch press, common.js */
   --scrollbar-thumb: rgba(0, 23, 51, .16);
   --skeleton: var(--grey-100);
   --skeleton-shine: rgba(255, 255, 255, .75);
@@ -105,6 +106,7 @@
   --strength-4: #3fa36c;
   --dim: rgba(0, 0, 0, .6);
   --press-overlay: rgba(0, 0, 0, .26);
+  --press-brightness: 1.25;
   --scrollbar-thumb: rgba(255, 255, 255, .18);
   --shadow-1: none;
   --shadow-3: 0 8px 24px rgba(0, 0, 0, .5);
@@ -226,7 +228,7 @@ body.modal-open { overflow: hidden; }
   pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease);
 }
-:is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .membership-gate a):active:not(:disabled)::after { opacity: .5; }
+@media (hover: hover) and (pointer: fine) { :is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .membership-gate a):active:not(:disabled)::after { opacity: .5; } }
 
 /* ---------- Layout ---------- */
 .page-shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 40px 0 64px; }
@@ -327,7 +329,7 @@ body.modal-open { overflow: hidden; }
 .date-step svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .date-today { margin-left: 4px; padding: 0 10px; font: 600 14px/1.25 var(--font); color: var(--accent); white-space: nowrap; }
 .date-trigger span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.date-step:active:not(:disabled), .date-today:active:not(:disabled) { transform: scale(.94); background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) { .date-step:active:not(:disabled), .date-today:active:not(:disabled) { transform: scale(.94); background: var(--surface-muted); } }
 .date-step:disabled, .date-today:disabled { opacity: .3; cursor: default; }
 .date-today:disabled { color: var(--text-sub); }
 @media (hover: hover) and (pointer: fine) {
@@ -363,7 +365,7 @@ body.modal-open { overflow: hidden; }
   cursor: pointer;
   transition: background-color var(--dur-base) var(--ease);
 }
-.calendar-nav:hover:not(:disabled) { background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) { .calendar-nav:hover:not(:disabled) { background: var(--surface-muted); } }
 .calendar-nav:disabled { opacity: .3; cursor: not-allowed; }
 .calendar-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -379,14 +381,13 @@ body.modal-open { overflow: hidden; }
   font-variant-numeric: tabular-nums;
   transition: background-color var(--dur-fast) var(--ease);
 }
-.calendar-day:hover:not(:disabled):not(.is-selected) { background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) { .calendar-day:hover:not(:disabled):not(.is-selected) { background: var(--surface-muted); } }
 .calendar-day.is-outside { color: var(--text-tertiary); }
 .calendar-day.is-closed:not(.is-disabled) { color: var(--text-tertiary); }
 .calendar-day.is-today { color: var(--accent-text); font-weight: 600; }
 .calendar-day.is-today::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; transform: translateX(-50%); }
 .calendar-day.is-selected { background: var(--accent); color: var(--accent-contrast) !important; font-weight: 600; }
 .calendar-day.is-disabled { color: var(--grey-300); cursor: not-allowed; }
-.calendar-day.is-disabled:hover { background: transparent; }
 
 /* ---------- Menu (custom select) ---------- */
 .custom-select { position: relative; }
@@ -426,7 +427,7 @@ body.modal-open { overflow: hidden; }
   white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease);
 }
-.select-option:hover { background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) { .select-option:hover { background: var(--surface-muted); } }
 .select-option.is-selected { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 
 /* ---------- Cards ---------- */
@@ -470,7 +471,7 @@ body.modal-open { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) {
   .meal-allergen-button:hover { background: var(--accent-soft); color: var(--accent-text); }
 }
-.meal-allergen-button:active { background: var(--grey-200); }
+@media (hover: hover) and (pointer: fine) { .meal-allergen-button:active { background: var(--grey-200); } }
 
 .meal-footer {
   display: flex;
@@ -538,7 +539,7 @@ body.modal-open { overflow: hidden; }
   cursor: pointer;
   transition: background-color var(--dur-base) var(--ease);
 }
-.allergen-close:hover { background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) { .allergen-close:hover { background: var(--surface-muted); } }
 .allergen-close svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .allergen-menu-name {
   margin: 0 0 12px;
@@ -577,7 +578,7 @@ body.modal-open { overflow: hidden; }
 .install-inline-icon { width: 18px; height: 18px; vertical-align: -3px; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .install-primary { position: relative; width: 100%; margin-top: 20px; min-height: 54px; border-radius: var(--radius-l); background: var(--accent); color: var(--accent-contrast); font: 600 17px/1 var(--font); cursor: pointer; }
 .install-primary::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press-overlay); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
-.install-primary:active::after { opacity: .5; }
+@media (hover: hover) and (pointer: fine) { .install-primary:active::after { opacity: .5; } }
 
 /* ---------- Status, empty, loading ---------- */
 .status-message {
@@ -646,7 +647,7 @@ body.modal-open { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) {
   .meal-rating-option:hover:not(:disabled) { background: var(--grey-200); }
 }
-.meal-rating-option:active:not(:disabled) { background: var(--grey-200); }
+@media (hover: hover) and (pointer: fine) { .meal-rating-option:active:not(:disabled) { background: var(--grey-200); } }
 .meal-rating-option.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .meal-rating-option:disabled { cursor: default; }
 .meal-rating-option-label { display: flex; min-width: 0; align-items: center; gap: 8px; }
@@ -665,7 +666,7 @@ body.modal-open { overflow: hidden; }
 .meal-rating-status { margin: 10px 0 0; color: var(--text-soft); font-size: 13px; line-height: 1.5; font-weight: 500; }
 .rating-retry { margin-top: 10px; }
 .rating-login { display: inline-flex; align-items: center; min-height: 32px; margin-top: 12px; color: var(--accent-text); font-size: 15px; font-weight: 600; text-decoration: none; }
-.rating-login:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .rating-login:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* ---------- Weekly timetable ---------- */
 .weekly-section { margin-top: 0; }
@@ -836,7 +837,7 @@ main:focus { outline: none; }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
 .site-footer nav a { display: inline-flex; align-items: center; min-height: 32px; color: var(--text-sub); text-decoration: none; }
 .site-footer nav a strong { color: var(--text); font-weight: 600; }
-.site-footer nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .site-footer nav a:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .site-footer p { margin: 0; }
 .site-footer p a { color: inherit; }
 @media (max-width: 760px) { .site-footer { width: calc(100% - 32px); padding-bottom: 32px; } }

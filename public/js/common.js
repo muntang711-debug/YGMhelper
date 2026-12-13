@@ -134,3 +134,37 @@ export function setupTheme() {
     if (!themeStorage.getItem(THEME_KEY)) applyTheme(darkMedia.matches ? "dark" : "light");
   });
 }
+
+// Touch screens get a short press instead of a hover: the control shrinks a little and dims as the finger
+// lands, then eases back. Mouse and pen keep the hover and :active styles in the CSS. Controls with their own
+// press motion (bottom bar springs, hold-to-delete, drag handles) are left alone.
+const PRESSABLE = 'button, a[href], [role="button"], label';
+const OWN_MOTION = ".bottom-bar-tab, .hold-button, .grade-grip";
+export function setupPressFeedback() {
+  document.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
+    const el = event.target.closest(PRESSABLE);
+    if (!el || el.matches(`:disabled, [aria-disabled="true"], ${OWN_MOTION}`)) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scale = still ? 1 : el.offsetWidth > 240 ? .98 : .95;
+    const look = getComputedStyle(el);
+    const tone = getComputedStyle(document.documentElement).getPropertyValue("--press-brightness").trim() || "1";
+    const from = {scale: 1, filter: "brightness(1)"};
+    const to = {scale, filter: `brightness(${tone})`};
+    // A bare icon or text button has no fill to dim, so it gets a soft one while pressed.
+    if (look.display !== "inline" && look.backgroundColor === "rgba(0, 0, 0, 0)") {
+      from.backgroundColor = "rgba(0, 0, 0, 0)";
+      to.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue("--grey-200").trim();
+    }
+    const press = el.animate([from, to], {duration: 80, easing: "ease-out", fill: "forwards"});
+    const release = () => {
+      removeEventListener("pointerup", release);
+      removeEventListener("pointercancel", release);
+      press.updatePlaybackRate(.45);
+      press.reverse();
+      press.finished.then(() => press.cancel(), () => {});
+    };
+    addEventListener("pointerup", release);
+    addEventListener("pointercancel", release);
+  }, {passive: true});
+}

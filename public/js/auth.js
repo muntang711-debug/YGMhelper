@@ -1,3 +1,4 @@
+import {readSession} from './session.js';
 let config,widget,csrf,turnstileReady=false,busy=false,finished=false;
 const form=document.querySelector('form'),status=document.querySelector('#form-status'),action=form?.dataset.action;
 const button=form?.querySelector('[type=submit]');
@@ -91,7 +92,7 @@ async function main(){
  if(action==='signup'&&!config.registrationOpen){message('회원가입을 준비하고 있어요.');return;}
  if(['verify','reset'].includes(action)&&!/^[a-f0-9]{64}$/.test(linkToken)){finished=true;message('올바른 링크가 없어요. 메일에 있는 링크로 접속해 주세요.','error');return;}
  if(accountPage){
-  const session=await api('session');if(!session.user){location.replace('/login.html');return;}csrf=session.csrf;
+  const {ok,body:session}=await readSession();if(!ok||!session.ok)throw Error(session.error||'요청을 처리하지 못했어요.');if(!session.user){location.replace('/login.html');return;}csrf=session.csrf;
   document.querySelector('#account-user').textContent=session.user.username+'님';
   const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증을 마쳤어요.':session.user.studentVerificationBlocked?'학생 인증 시도가 차단됐어요.':'아직 인증하지 않았어요.';
   const studentLink=document.querySelector('#student-verify-link');if(studentLink)studentLink.hidden=!!session.user.studentVerified||!!session.user.studentVerificationBlocked;

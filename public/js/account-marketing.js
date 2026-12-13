@@ -1,4 +1,5 @@
 // Promotional email opt-in on the account page. The server records the date and mails the result.
+import { readSession } from "./session.js";
 const box = document.getElementById("marketing-email");
 const state = document.getElementById("marketing-state");
 const status = document.getElementById("marketing-status");
@@ -13,9 +14,8 @@ const say = (text, tone = "") => { status.textContent = text; status.className =
 
 async function load() {
   try {
-    const r = await fetch("/api/auth/session", {cache: "no-store", credentials: "same-origin"});
-    const b = await r.json();
-    if (!r.ok || !b.user) return;
+    const {ok, body: b} = await readSession();
+    if (!ok || !b.user) return;
     csrf = b.csrf;
     box.checked = !!b.user.marketingEmail;
     state.textContent = describe(!!b.user.marketingEmail, b.user.marketingEmailAt);

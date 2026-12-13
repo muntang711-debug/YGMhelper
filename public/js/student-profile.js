@@ -2,6 +2,7 @@
 // opens on the saved grade and class. Each step unlocks only after the one before it is chosen.
 import { CLASS_COUNTS } from "./common.js";
 import { closeSelects, setupSelect } from "./custom-select.js";
+import { readSession } from "./session.js";
 
 const box = document.getElementById("student-profile");
 const save = document.getElementById("profile-save");
@@ -39,9 +40,8 @@ document.addEventListener("click", event => { if (!event.target.closest(".custom
 
 async function load() {
   try {
-    const r = await fetch("/api/auth/session", {cache: "no-store", credentials: "same-origin"});
-    const b = await r.json();
-    if (!r.ok || !b.user?.studentVerified) return;
+    const {ok, body: b} = await readSession();
+    if (!ok || !b.user?.studentVerified) return;
     csrf = b.csrf;
     const profile = b.user.studentProfile;
     if (profile && CLASS_COUNTS[profile.grade]) {

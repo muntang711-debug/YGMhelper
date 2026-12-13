@@ -1,7 +1,9 @@
 // New-password fields show the rules as a checklist that ticks itself while typing.
-// The server only requires 10 characters; a number and a symbol are there to nudge a stronger password.
+// The server only requires 10 characters; the other three nudge a stronger password.
+// The strength bars above the list fill one per met rule.
 export const RULES = [
   ["10자 이상", value => Array.from(value).length >= 10],
+  ["영문 포함", value => /[A-Za-z]/.test(value)],
   ["숫자 포함", value => /\p{N}/u.test(value)],
   ["기호 포함", value => /[^\p{L}\p{N}\s]/u.test(value)]
 ];

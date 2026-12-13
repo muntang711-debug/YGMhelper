@@ -94,30 +94,43 @@ export function createRequestTracker() {
   };
 }
 
-// A theme change reloads the page. These carry what the visitor was looking at across that one reload:
-// form fields (never passwords) plus whatever the page adds, kept for a few seconds in this tab only.
-const KEPT_VIEW = "ygmhelper-kept-view";
-export function reloadKeepingView(extra = {}) {
-  const fields = [];
-  for (const el of document.querySelectorAll("input[name], textarea[name], select[name]")) {
-    if (["password", "hidden", "file", "submit", "button"].includes(el.type)) continue;
-    if (el.type === "radio") { if (el.checked) fields.push([el.name, el.value, "radio"]); continue; }
-    fields.push(el.type === "checkbox" ? [el.name, el.checked, "check"] : [el.name, el.value, "text"]);
-  }
-  try { sessionStorage.setItem(KEPT_VIEW, JSON.stringify({path: location.pathname, at: Date.now(), fields, ...extra})); } catch {}
-  location.reload();
+// Theme: the saved choice wins, otherwise the device setting. Pressing the theme button switches in place;
+// where the browser can, the new theme grows as a circle from the button.
+const THEME_KEY = "ygmhelper-theme";
+const themeStorage = createSafeStorage(() => localStorage);
+
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (root.dataset.theme === theme) return;
+  // Colour transitions would fade inside the circle, so they stay off for the switch itself.
+  root.classList.add("is-theme-switching");
+  root.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0f0f0f" : "#f2f4f6");
+  document.dispatchEvent(new CustomEvent("ygm:theme", {detail: theme}));
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("is-theme-switching")));
 }
-export function takeKeptView() {
-  let kept = null;
-  try { kept = JSON.parse(sessionStorage.getItem(KEPT_VIEW) || "null"); sessionStorage.removeItem(KEPT_VIEW); } catch {}
-  if (!kept || kept.path !== location.pathname || Date.now() - kept.at > 15000) return null;
-  for (const [name, value, kind] of kept.fields || []) {
-    const el = kind === "radio"
-      ? document.querySelector(`[name="${CSS.escape(name)}"][value="${CSS.escape(value)}"]`)
-      : document.querySelector(`[name="${CSS.escape(name)}"]`);
-    if (!el) continue;
-    if (kind === "text") el.value = value; else el.checked = kind === "radio" ? true : value;
-    el.dispatchEvent(new Event(kind === "text" ? "input" : "change", {bubbles: true}));
-  }
-  return kept;
+
+function switchTheme(button) {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  themeStorage.setItem(THEME_KEY, next);
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return applyTheme(next);
+  const box = button.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const transition = document.startViewTransition(() => applyTheme(next));
+  transition.ready.then(() => document.documentElement.animate(
+    {clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]},
+    {duration: 520, easing: "cubic-bezier(.16, 1, .3, 1)", pseudoElement: "::view-transition-new(root)"}
+  )).catch(() => {});
+}
+
+export function setupTheme() {
+  const darkMedia = matchMedia("(prefers-color-scheme: dark)");
+  const saved = themeStorage.getItem(THEME_KEY);
+  applyTheme(saved === "light" || saved === "dark" ? saved : darkMedia.matches ? "dark" : "light");
+  document.querySelector("#theme-toggle")?.addEventListener("click", event => switchTheme(event.currentTarget));
+  darkMedia.addEventListener?.("change", () => {
+    if (!themeStorage.getItem(THEME_KEY)) applyTheme(darkMedia.matches ? "dark" : "light");
+  });
 }

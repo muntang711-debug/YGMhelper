@@ -2,12 +2,11 @@ import { createSafeStorage } from "./common.js";
 
 // Bottom bar for the meal/timetable switch, adapted from "Bottom Bar" by designbookmark.com/motion.
 // A pill slides under the picked tab and its width follows the tab while the labels open and close.
-// The picked tab's label opens, the other closes to its icon, and the picked icon pops.
-// Spring values are the ones the original component uses (pill 340/28, label 300/26, pop 520/14),
+// The picked tab's label opens and the other closes to its icon.
+// Spring values are the ones the original component uses (pill 340/28, label 300/26),
 // stepped the same way (4 substeps, dt ≤ 1/30s).
 const PILL = [340, 28];
 const LABEL = [300, 26];
-const POP = [520, 14];
 const LABEL_GAP = 8;
 const SUBSTEPS = 4;
 const REST = 0.01;
@@ -26,7 +25,7 @@ export function mountBottomBar(bar) {
 
   const tabs = [...bar.querySelectorAll('[role="tab"]')].map(el => {
     const label = el.querySelector(".bottom-bar-label");
-    return {el, label, text: label.firstElementChild, icon: el.querySelector("svg"), full: 0, w: spring(0, LABEL), p: spring(1, POP)};
+    return {el, label, text: label.firstElementChild, full: 0, w: spring(0, LABEL)};
   });
   const x = spring(0, PILL), width = spring(0, PILL);
   let current = -1, frame = 0, last = 0;
@@ -40,7 +39,6 @@ export function mountBottomBar(bar) {
       t.label.style.width = `${Math.max(0, t.w.x).toFixed(2)}px`;
       t.label.style.paddingLeft = `${(open * LABEL_GAP).toFixed(2)}px`;
       t.label.style.opacity = clamp(open * 1.4 - 0.4, 0, 1).toFixed(3);
-      t.icon.style.transform = Math.abs(t.p.x - 1) < 1e-4 ? "" : `scale(${t.p.x.toFixed(4)})`;
     }
     // The pill reads the tab's box every frame, so it follows the tab while the labels are still moving.
     const el = tabs[current].el;
@@ -50,13 +48,13 @@ export function mountBottomBar(bar) {
   }
 
   function snap() {
-    for (const s of [x, width, ...tabs.flatMap(t => [t.w, t.p])]) { s.x = s.t; s.v = 0; }
+    for (const s of [x, width, ...tabs.map(t => t.w)]) { s.x = s.t; s.v = 0; }
   }
 
   function tick(now) {
     const dt = Math.min((now - last) / 1000, 1 / 30) / SUBSTEPS;
     last = now;
-    const springs = [x, width, ...tabs.flatMap(t => [t.w, t.p])];
+    const springs = [x, width, ...tabs.map(t => t.w)];
     for (let i = 0; i < SUBSTEPS; i++) springs.forEach(s => step(s, dt));
     render();
     if (springs.every(settled)) {
@@ -70,7 +68,6 @@ export function mountBottomBar(bar) {
     if (index === current) return;
     current = index;
     tabs.forEach((t, i) => { t.w.t = i === index ? t.full : 0; });
-    if (!reduce?.matches) { tabs[index].p.x = 0.72; tabs[index].p.v = 6; }
     if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
   }
 

@@ -837,7 +837,7 @@ main:focus { outline: none; }
 .site-footer p a { color: inherit; }
 @media (max-width: 760px) { .site-footer { width: calc(100% - 32px); padding-bottom: 32px; } }
 .meal-rating-summary .rating-average.is-empty { color: var(--text-soft); font-size: 15px; font-weight: 500; }
-/* Bottom bar (js/bottom-bar.js): switches meal and timetable on phones. Springs drive the pill, the labels and the icon pop. */
+/* Bottom bar (js/bottom-bar.js): switches meal and timetable on phones. Springs drive the pill and the labels. */
 @media (max-width: 760px) {
   .bottom-bar {
     position: fixed;

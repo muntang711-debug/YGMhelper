@@ -37,12 +37,12 @@ const otp = mountOtpCode($("#otp"), {onComplete: checkCode});
 async function checkCode(value) {
   if (checking) return;
   checking = true;
-  say(codeStatus, "코드를 확인하고 있어요.");
+  say(codeStatus, "");
   try {
     await api("verify-code", {code: value});
     code = value;
     otp.success("확인됐어요");
-    say(codeStatus, "코드를 확인했어요. 이제 비밀번호를 정해 주세요.", "success");
+    say(codeStatus, "");
     resendButton.hidden = true;
     passwordStep.hidden = false;
     setTimeout(() => form.elements.password.focus(), 700);
@@ -74,7 +74,7 @@ resendButton.addEventListener("click", async () => {
     otp.disable(false);
     otp.reset();
     otp.focus();
-    say(codeStatus, "새 코드를 보냈어요. 이전 코드는 더 이상 쓸 수 없어요.", "success");
+    say(codeStatus, "새 코드를 보냈어요.", "success");
     countdown(data.resendAt || Date.now() + 60000);
   } catch (error) {
     say(codeStatus, error.message, "error");
@@ -124,7 +124,7 @@ form.addEventListener("submit", async event => {
   submitting = true;
   submit.disabled = true;
   submit.setAttribute("aria-busy", "true");
-  say(formStatus, "가입을 마무리하고 있어요.");
+  say(formStatus, "");
   try {
     await api("verify", {code, password: password.value});
     form.reset();

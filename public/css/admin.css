@@ -25,7 +25,7 @@
 .admin-tabs button:not(.auth-submit) { min-height: 34px; padding: 0 14px; border-radius: var(--radius-full); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-sub); font-size: 14px; }
 .admin-tabs button[aria-pressed="true"] { background: var(--grey-900); box-shadow: none; color: var(--surface-solid); }
 .admin-row-actions button:not(.auth-submit) { min-height: 32px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
-.admin-content button:disabled { opacity: .3; cursor: wait; }
+.admin-content button:disabled:not([aria-busy]) { opacity: .3; cursor: wait; }
 .admin-content [hidden] { display: none !important; }
 
 .admin-status { min-height: 1em; color: var(--text-soft); font-size: 14px; line-height: 1.5; }

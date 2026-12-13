@@ -33,15 +33,16 @@ function renderOtpQr(qr){
  $('#otp-qr').replaceChildren(svg);
 }
 function chooseMethod(value){method=value;$('#admin-key-field').hidden=method!=='key';$('#admin-otp-field').hidden=method!=='otp';document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===method)));$('#admin-key').value='';$('#admin-otp').value='';status('',false,true);}
+function invalid(input){const field=input.closest('.auth-field');field.classList.add('is-invalid');field.classList.remove('auth-shake');void field.offsetWidth;field.classList.add('auth-shake');}
 function showLogin(){$('#admin-login').hidden=false;$('#admin-workspace').hidden=true;$('#admin-logout').hidden=true;clearEnrollment();}
 async function showWorkspace(){$('#admin-login').hidden=true;$('#admin-workspace').hidden=false;$('#admin-logout').hidden=false;$('#admin-key').value='';$('#admin-otp').value='';await load();}
 document.querySelectorAll('[data-method]').forEach(button=>button.addEventListener('click',()=>{if(!busy)chooseMethod(button.dataset.method);}));
 $('#admin-login-form').addEventListener('submit',async event=>{
  event.preventDefault();if(busy)return;status('',false,true);const input=$(method==='key'?'#admin-key':'#admin-otp');input.closest('.auth-field').classList.remove('is-invalid');
- const value=input.value.trim();if(!(method==='key'?/^[a-f0-9]{64}$/:/^\d{6}$/).test(value)){input.closest('.auth-field').classList.add('is-invalid');status(method==='key'?'일회용 키를 확인해 주세요.':'OTP 6자리를 입력해 주세요.',true,true);input.focus();return;}
+ const value=input.value.trim();if(!(method==='key'?/^[a-f0-9]{64}$/:/^\d{6}$/).test(value)){invalid(input);status(method==='key'?'일회용 키를 확인해 주세요.':'OTP 6자리를 입력해 주세요.',true,true);input.focus();return;}
  busy=true;const button=event.target.querySelector('[type="submit"]');button.disabled=true;button.setAttribute('aria-busy','true');
  try{const data=await api('login',method==='key'?{method,key:value}:{method,code:value});csrf=data.csrf;busy=false;await showWorkspace();}
- catch(error){input.closest('.auth-field').classList.add('is-invalid');status(error.message,true,true);}
+ catch(error){invalid(input);status(error.message,true,true);}
  finally{input.value='';busy=false;button.disabled=false;button.removeAttribute('aria-busy');}
 });
 function node(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}

@@ -346,7 +346,6 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .springy-text .ch { display: inline-block; transform-origin: 50% 80%; }
 .springy-text .ch.in { animation: springy-drop .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms); }
 .springy-text .ch.out { position: absolute; top: 0; animation: springy-out .34s cubic-bezier(.5, 0, .75, 0) forwards; }
-.springy-text .ch.nope { animation: springy-nope .46s ease both; animation-delay: var(--d, 0ms); }
 .springy-caret { position: absolute; left: 0; top: 2px; width: 2px; height: 20px; border-radius: 2px; background: var(--accent); opacity: 0; transform-origin: left center; }
 @keyframes springy-drop {
   0% { transform: translateY(14px) rotate(-16deg) scale(.5); opacity: 0; filter: blur(3px); }
@@ -355,7 +354,6 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
   100% { transform: none; }
 }
 @keyframes springy-out { to { transform: translateY(-18px) rotate(20deg) scale(.5); opacity: 0; filter: blur(3px); } }
-@keyframes springy-nope { 0%, 100% { transform: none; } 20% { transform: translateX(-4px) rotate(-8deg); } 40% { transform: translateX(4px) rotate(6deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(1px); } }
 
 /* ---------- New-password rules (js/password-rules.js) ---------- */
 .pw-rules { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }

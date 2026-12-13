@@ -3,9 +3,9 @@
 // transparent. A mirror layer draws one span per character: new characters land with a bounce, deleted
 // ones float away, and a custom caret springs between positions and stretches with its speed.
 // Password fields show a bouncing dot per character instead of the character.
-// Springs match the original: caret 700/32 (--input-caret), error shake 700/10.
+// The caret spring matches the original: 700/32 (--input-caret). On a validation error the whole box
+// shakes (.auth-shake), so the letters and caret stay put inside it.
 const CARET = [700, 32];
-const SHAKE = [700, 10];
 const DOT = "•";
 
 const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -40,7 +40,7 @@ export function mountSpringyInput(input) {
   input.after(layer);
   wrap.classList.add("is-springy");
 
-  const caretX = makeSpring(0, CARET), shake = makeSpring(0, SHAKE);
+  const caretX = makeSpring(0, CARET);
   let spans = [], prev = "", masked = input.type === "password", scroll = 0, lastMove = 0, focused = false, composing = false;
   const glyph = ch => masked ? DOT : ch;
 
@@ -63,7 +63,7 @@ export function mountSpringyInput(input) {
     spans.splice(a, prev.length - a - b).forEach(span => {
       if (quiet) { span.remove(); return; }
       const left = span.offsetLeft;
-      span.classList.remove("in", "nope");
+      span.classList.remove("in");
       span.style.left = `${left}px`;
       span.classList.add("out");
       setTimeout(() => span.remove(), 360);
@@ -105,30 +105,23 @@ export function mountSpringyInput(input) {
   // The show/hide toggle swaps the input type: redraw as dots or letters without animating.
   new MutationObserver(() => { const now = input.type === "password"; if (now !== masked) { masked = now; rebuild(); } })
     .observe(input, {attributes: true, attributeFilter: ["type"]});
-  // A validation error (auth.js marks the field invalid) makes the letters shake in a wave.
-  new MutationObserver(() => {
-    if (!wrap.classList.contains("is-invalid")) return;
-    spans.forEach((span, i) => { span.classList.remove("in", "nope"); void span.offsetWidth; span.style.setProperty("--d", `${i * 14}ms`); span.classList.add("nope"); });
-    shake.v += 420;
-    wake();
-  }).observe(wrap, {attributes: true, attributeFilter: ["class"]});
 
   const field = {
     tick(dt, now) {
       // Values set by script or autofill do not fire "input"; catch them here without a bounce.
       if (input.value !== prev && !composing) sync(false);
       caretX.t = caretTarget();
-      for (let i = 0; i < 4; i++) { step(caretX, dt / 4); step(shake, dt / 4); }
+      for (let i = 0; i < 4; i++) step(caretX, dt / 4);
       const box = layer.clientWidth;
       const want = Math.max(0, caretX.t - box + 6);
       scroll += (want - scroll) * 0.25;
       if (Math.abs(want - scroll) < 0.3) scroll = want;
-      text.style.transform = `translateX(${(-scroll + shake.x).toFixed(2)}px)`;
+      text.style.transform = `translateX(${(-scroll).toFixed(2)}px)`;
       if (input.scrollLeft !== Math.round(scroll)) input.scrollLeft = scroll;
       const speed = Math.abs(caretX.v);
       const stretch = Math.min(speed / 80, 7);
       caret.style.width = `${2 + stretch}px`;
-      caret.style.transform = `translateX(${(caretX.x - scroll - (caretX.v > 0 ? stretch : 0) + shake.x).toFixed(2)}px)`;
+      caret.style.transform = `translateX(${(caretX.x - scroll - (caretX.v > 0 ? stretch : 0)).toFixed(2)}px)`;
       const idle = now - lastMove > 550 && speed < 5;
       const selecting = input.selectionStart !== input.selectionEnd;
       caret.style.opacity = focused && !selecting ? (idle ? (Math.floor((now - lastMove) / 500) % 2 ? 0 : 1) : 1) : 0;

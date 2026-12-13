@@ -25,8 +25,9 @@ class NeisError extends Error {
   }
 }
 
+// data may already be JSON text.
 function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), {
+  return new Response(typeof data === "string" ? data : JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
@@ -706,11 +707,22 @@ async function handleTimetable(url, env, ctx) {
   monday.setUTCDate(monday.getUTCDate() - (weekday === 0 ? 6 : weekday - 1));
   const targetDates = weekly ? Array.from({length: 5}, (_, i) => {const d = new Date(monday); d.setUTCDate(d.getUTCDate() + i); return dateParam(d);}) : [date];
   const comcigan = await fetchComciganWeek(comciganWeekForDate(date), env, sourceMode(url), ctx);
-  const days = targetDates.map(target => comciganDay(target, grade, className, env, comcigan));
-  if (!weekly) return json(days[0]);
-  const selected = days.find(day => day.date === date) || {...days[0], items: [], available: false};
-  return json({...selected, date, days, weekStart: dateParam(monday), ...checkedAgo(comcigan), ...env.TIMETABLE_KEEP ? {keep: true} : {}});
+  if (!weekly) return json(comciganDay(date, grade, className, env, comcigan));
+  // The answer is built once per snapshot and request shape; only checkedAgo differs between visitors.
+  const shape = `${date}|${grade}|${className}|${env.TEACHER_NAMES_VERIFIED ? 1 : 0}|${env.TIMETABLE_KEEP ? 1 : 0}`;
+  let bodies = weeklyBodies.get(comcigan);
+  if (!bodies) weeklyBodies.set(comcigan, bodies = new Map());
+  let body = bodies.get(shape);
+  if (!body) {
+    const days = targetDates.map(target => comciganDay(target, grade, className, env, comcigan));
+    const selected = days.find(day => day.date === date) || {...days[0], items: [], available: false};
+    body = JSON.stringify({...selected, date, days, weekStart: dateParam(monday), ...env.TIMETABLE_KEEP ? {keep: true} : {}});
+    if (bodies.size < 300) bodies.set(shape, body);
+  }
+  const ago = checkedAgo(comcigan).checkedAgo;
+  return json(ago === undefined ? body : body.slice(0, -1) + `,"checkedAgo":${ago}}`);
 }
+const weeklyBodies = new WeakMap();
 
 async function handleComciganTimetable(url, env) {
   const date = url.searchParams.get("date") || "";
@@ -1078,11 +1090,11 @@ export default {
           if (rating) response = await handleMealRating(effectiveRequest, url, env);
           else if (url.pathname === "/api/meal") response = await handleMeal(url, env);
           else if (url.pathname === "/api/teacher-timetable") {
-            const session=await memberSession(request,env);
+            const session=await memberSession(request,env,{reuse:true,ctx});
             response=!session?json({ok:false,error:'로그인 후 이용해 주세요.'},401):!isVerifiedStudent(session)?json({ok:false,error:'학생 인증 후 이용할 수 있어요.'},403):await handleTeacherTimetable(url,{...env,TIMETABLE_KEEP:session.persistent===1},ctx);
           }
           else {
-            const session = await memberSession(request, env);
+            const session = await memberSession(request, env, {reuse: true, ctx});
             // "Keep me signed in" devices may keep the last timetable to show it at once next time.
             const timetableEnv = {...env, TEACHER_NAMES_VERIFIED: isVerifiedStudent(session), TIMETABLE_KEEP: session?.persistent === 1};
             if (env.MEMBERSHIP_ENABLED === "true" && !session) response = await publicTimetable(url, env);

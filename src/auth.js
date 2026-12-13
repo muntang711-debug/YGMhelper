@@ -69,13 +69,28 @@ async function checkCode(request,env,code) {
  }
  return {pending};
 }
-export async function memberSession(request,env) {
+// Timetable requests may reuse a lookup from the last few seconds in this isolate, or one still
+// running: the page asks for the session and the timetable at the same time. Any account change
+// (a POST to /api/auth/*) forgets them, so reuse never outlives SESSION_REUSE_MS elsewhere.
+const SESSION_REUSE_MS = 10000, sessionsByDb = new WeakMap();
+export async function memberSession(request,env,{reuse=false,ctx=null}={}) {
  env={...env,DB:env.AUTH_DB||env.DB};if(env.MEMBERSHIP_ENABLED!=='true')return null;
  const token=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
  if(!validToken(token))return null;
+ const recentSessions=sessionsByDb.get(env.DB)||sessionsByDb.set(env.DB,new Map()).get(env.DB);
+ const key=digest(token),recent=recentSessions.get(key);
+ if(reuse&&recent&&(recent.pending||recent.until>Date.now()))return recent.lookup;
+ const entry={pending:true,lookup:readSession(env,key,ctx)};
+ recentSessions.delete(key);recentSessions.set(key,entry);
+ if(recentSessions.size>1000)recentSessions.delete(recentSessions.keys().next().value);
+ try{const session=await entry.lookup;entry.pending=false;entry.until=Date.now()+SESSION_REUSE_MS;return session;}
+ catch(error){if(recentSessions.get(key)===entry)recentSessions.delete(key);throw error;}
+}
+async function readSession(env,key,ctx) {
  const now=Date.now();
- const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,s.persistent,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at,m.student_grade,m.student_class,m.student_number FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(digest(token),now,now-7200000).first();
- if(session&&now-session.last_seen>60000)await env.DB.prepare('UPDATE member_sessions SET last_seen=? WHERE token_hash=?').bind(now,session.token_hash).run();return session;
+ const session=await env.DB.prepare('SELECT s.token_hash,s.csrf,s.last_seen,s.persistent,m.id,m.username,m.email,m.student_verified_at,m.student_quiz_attempts,m.marketing_email,m.marketing_email_at,m.student_grade,m.student_class,m.student_number FROM member_sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>? AND (s.persistent=1 OR s.last_seen>?) AND m.email_verified=1').bind(key,now,now-7200000).first();
+ if(session&&now-session.last_seen>60000){const touch=env.DB.prepare('UPDATE member_sessions SET last_seen=? WHERE token_hash=?').bind(now,session.token_hash).run();if(ctx?.waitUntil)ctx.waitUntil(touch.catch(()=>{}));else await touch;}
+ return session;
 }
 async function verifyBot(body,request,env,action) {
  if(typeof body.turnstile!=='string'||!body.turnstile||body.turnstile.length>2048||!env.TURNSTILE_SECRET)return false;
@@ -107,6 +122,7 @@ function defer(ctx,promise) {if(ctx?.waitUntil){ctx.waitUntil(promise.catch(()=>
 export async function authHandler(request,env,ctx) {
  const ratingDB=env.AUTH_DB?env.DB:null;
  env={...env,DB:env.AUTH_DB||env.DB};const url=new URL(request.url),action=url.pathname.split('/').pop();
+ if(request.method!=='GET'&&request.method!=='HEAD')sessionsByDb.get(env.DB)?.clear();
  if(env.MEMBERSHIP_ENABLED!=='true')return fail('회원 기능을 준비 중이에요.',503);
  if(action==='config'&&request.method==='GET')return reply({ok:true,sitekey:env.TURNSTILE_SITEKEY||'',consentVersion,registrationOpen:env.REGISTRATION_OPEN==='true',passwordAuthAvailable:env.PASSWORD_AUTH_AVAILABLE!=='false'});
  if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env)),marketingEmail:s.marketing_email===1,marketingEmailAt:s.marketing_email_at??null,studentProfile:isVerifiedStudent(s)&&s.student_grade?{grade:s.student_grade,class:s.student_class,number:s.student_number}:null}:null,csrf:s?.csrf||null});}

@@ -31,6 +31,8 @@ function ratingEnvironment(t){
  return {...env,AUTH_DB:env.DB,MEMBERSHIP_ENABLED:'true'};
 }
 function request(route,body,headers={}){return new Request('https://ygmhelper.xyz'+route,body===undefined?{headers:{Cookie:'__Host-ygm_session='+sessionToken,...headers}}:{method:'POST',headers:{Cookie:'__Host-ygm_session='+sessionToken,'X-CSRF-Token':csrf,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1',...headers},body:JSON.stringify(body)});}
+// Timetable requests reuse a session lookup for 10 s; tests that change the database directly wait it out.
+function reuseExpired(t){if(!t.__timers){t.mock.timers.enable({apis:['Date'],now:Date.now()});t.__timers=true;}t.mock.timers.tick(11000);}
 function vote(overrides={}){return {date:today,voterId:voter,rating:4,...overrides};}
 function quiet(t){t.mock.method(console,'log',()=>{});t.mock.method(console,'warn',()=>{});t.mock.method(console,'error',()=>{});}
 function mockMeal(t,payload=neis){t.mock.method(globalThis,'fetch',async()=>Response.json(payload));}
@@ -111,7 +113,7 @@ test('teacher timetable requires student verification and uses only live daily l
  const path='/api/teacher-timetable?date='+monday+'&teacher=1';
  assert.equal((await worker.fetch(request(path,undefined,{Cookie:''}),env)).status,401);
  env.sqlite.exec('UPDATE members SET student_verified_at=NULL');assert.equal((await worker.fetch(request(path),env)).status,403);
- env.sqlite.prepare('UPDATE members SET student_verified_at=?').run(Date.now());
+ env.sqlite.prepare('UPDATE members SET student_verified_at=?').run(Date.now());reuseExpired(t);
  const r=await worker.fetch(request(path),env);assert.equal(r.status,200);const body=await r.json();assert.equal(body.schoolCode,40807);assert.equal(body.mode,'teacher');assert.equal(body.days.length,5);
  assert.equal(body.days[0].items[0].subject,'국어');assert.match(body.days[0].items[0].classLabel,/1-1/);assert.equal(body.days[0].items.length,1);
  assert.equal((await worker.fetch(request(path.replace('teacher=1','teacher=999')),env)).status,400);
@@ -126,7 +128,7 @@ test('full teacher names are filtered on the server until student verification, 
  const route='/api/timetable?date='+monday+'&grade=1&class=1&view=week';
  const masked=await (await worker.fetch(request(route),env)).json();
  assert.equal(masked.days[0].items[0].teacher,'교사*');assert.equal(masked.days[0].items[1].teacher,'실명*');assert(!JSON.stringify(masked).includes('교사명'));assert(!JSON.stringify(masked).includes('실명교'));
- env.sqlite.prepare('UPDATE members SET student_verified_at=?').run(Date.now());
+ env.sqlite.prepare('UPDATE members SET student_verified_at=?').run(Date.now());reuseExpired(t);
  const full=await (await worker.fetch(request(route),env)).json();assert.equal(full.days[0].items[0].teacher,'교사명');assert.equal(full.days[0].items[1].teacher,'실명교');
 });
 test('future and missing meals cannot be rated',async t=>{
@@ -302,7 +304,7 @@ test('rooms are sent only to verified students',async t=>{
  data.자료245=[null,...[1,2,3].map(()=>[null,...[1,2,3].map(()=>[null,...[1,2,3,4,5].map(()=>['','1_과학실','2_음악실'])])])];mockComci(t,data);
  const route='/api/timetable?date='+monday+'&grade=1&class=1&view=week';
  const verified=await (await worker.fetch(request(route),env)).json();assert.equal(verified.days[0].items[0].location,'과학실');
- env.sqlite.exec('UPDATE members SET student_verified_at=NULL');
+ env.sqlite.exec('UPDATE members SET student_verified_at=NULL');reuseExpired(t);
  const member=await (await worker.fetch(request(route,undefined,{'Cache-Control':'no-cache'}),env)).json();
  assert(member.days[0].items.length>0);assert(member.days[0].items.every(item=>!item.location));assert(!JSON.stringify(member).includes('과학실'));
 });
@@ -346,7 +348,7 @@ test('only "keep me signed in" sessions are told they may keep the weekly timeta
  quiet(t);const env=ratingEnvironment(t);mockComci(t,comciData());
  const route='/api/timetable?date='+monday+'&grade=1&class=1&view=week';
  assert.equal((await (await worker.fetch(request(route),env)).json()).keep,undefined);
- env.sqlite.exec('UPDATE member_sessions SET persistent=1');
+ env.sqlite.exec('UPDATE member_sessions SET persistent=1');reuseExpired(t);
  assert.equal((await (await worker.fetch(request(route),env)).json()).keep,true);
  assert.equal((await (await worker.fetch(request('/api/teacher-timetable?date='+monday+'&teacher=1'),env)).json()).keep,true);
 });
@@ -363,4 +365,16 @@ test('live checks share one Comcigan request per window, update the stored copy 
  assert.equal(JSON.parse(kv.data.get('timetable:v1').text)['comcigan-40807'][weekdayDate(7)].data.dailyTimetable[1][1][1][0],0);
  await worker.fetch(request(route+'&check=1'),env,ctx);
  assert.equal(calls.filter(url=>!new URL(url).pathname.endsWith('/st')).length,1,'a check inside the window reuses the result');
+});
+test('timetable requests share a session lookup for a few seconds, and an account change forgets it',async t=>{
+ quiet(t);const env=ratingEnvironment(t);mockComci(t,comciData());let reads=0;const prepare=env.AUTH_DB.prepare;
+ env.AUTH_DB={prepare(sql){if(sql.includes('FROM member_sessions s JOIN members'))reads++;return prepare(sql);}};
+ const route='/api/timetable?date='+monday+'&grade=1&class=1&view=week';
+ await Promise.all([worker.fetch(request('/api/auth/session'),env),worker.fetch(request(route),env)]);
+ assert.equal(reads,1,'the page session and timetable requests share one lookup');
+ await worker.fetch(request(route),env);assert.equal(reads,1);
+ assert.equal((await worker.fetch(request('/api/auth/logout',{},{Origin:'https://ygmhelper.xyz'}),env)).status,200);
+ await worker.fetch(request(route),env);assert.equal(reads,2,'the timetable looks again after logout');
+ await worker.fetch(request(route),env);assert.equal(reads,2);
+ reuseExpired(t);await worker.fetch(request(route),env);assert.equal(reads,3,'reuse ends after 10 s');
 });

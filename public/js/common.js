@@ -8,11 +8,11 @@ export function civilDate(year, month, day = 1) {
 }
 
 // Civil dates are represented at UTC midnight. Only this boundary reads the clock.
+// Korea keeps UTC+9 all year (no daylight saving since 1988), so plain arithmetic is exact and far
+// cheaper than building an Intl formatter on every call.
 export function kstToday(now = new Date()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
-  }).formatToParts(now).filter(p => p.type !== "literal").map(p => [p.type, p.value]));
-  return civilDate(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
+  const kst = new Date(now.getTime() + 9 * 3600000);
+  return civilDate(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate());
 }
 
 export function dateParam(date) {

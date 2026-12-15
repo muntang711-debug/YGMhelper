@@ -10,7 +10,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/fonts/pretendard-1.3.9/pretendard.css">
   <link rel="stylesheet" href="/css/style.css?v=20261109-layout">
-  <link rel="stylesheet" href="/css/auth.css?v=20261110-hover">
+  <link rel="stylesheet" href="/css/auth.css?v=20261215-social">
 </head>
 <body class="auth-page">
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -35,6 +35,7 @@
 <label class="check-label remember-choice"><input type="checkbox" name="remember" id="remember"><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span>로그인 유지 <small>공용 기기에서는 선택하지 마세요.</small></span></label>
 <div id="robot-check"></div><p id="form-status" role="status"></p><button class="auth-submit" type="submit" disabled>로그인</button>
 </form>
+<div id="social-login" class="social-login" hidden><p class="social-caption">다른 계정으로 로그인</p></div>
 <nav class="auth-links" aria-label="계정 도움말"><a href="/forgot.html">비밀번호 찾기</a><a href="/signup.html">회원가입</a></nav>
       </div>
     </main>
@@ -48,7 +49,7 @@
     </footer>
   </div>
   <script src="/js/site-theme.js" type="module"></script>
-  <script src="/js/auth.js?v=20261121-email-proof" type="module"></script>
+  <script src="/js/auth.js?v=20261215-social" type="module"></script>
   <script src="/js/form-motion.js" type="module"></script>
   <script src="/js/membership.js" type="module"></script>
 </body>

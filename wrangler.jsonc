@@ -66,7 +66,8 @@
     "TURNSTILE_SITEKEY": "0x4AAAAAAF0-h1DAmgP8y7tt",
     "BETA_MODE": "true",
     "PASSWORD_AUTH_AVAILABLE": "true",
-    "AUTH_ORIGIN": "https://ygmhelper.xyz"
+    "AUTH_ORIGIN": "https://ygmhelper.xyz",
+    "OAUTH_STEAM": "off"
   },
   "triggers": {
     "crons": [

@@ -417,3 +417,52 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .profile-status:empty { display: none; }
 .profile-status.is-success { color: var(--success-text, var(--text-sub)); }
 .profile-status.is-error { color: var(--danger-text, var(--danger)); }
+
+/* ---------- Sign-in with other services ---------- */
+/* Round 48px brand buttons (public/img/social.svg). Up to five fit one row; more than five show four and "더 보기". */
+.social-login { margin-top: 32px; }
+.auth-content .social-caption { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; color: var(--text-soft); font-size: 13px; line-height: 1.4; }
+.social-caption::before, .social-caption::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.social-row { --gap: clamp(8px, calc((100% - 240px) / 4), 16px); display: flex; flex-wrap: wrap; justify-content: center; gap: 16px var(--gap); width: 100%; max-width: 304px; margin: 0 auto; }
+.social-button {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--line);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), opacity var(--dur-slow) var(--ease-out);
+  transition-delay: 0ms, calc(var(--i, 0) * 24ms);
+}
+.social-button:active { transform: scale(.94); }
+.social-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.social-icon { display: block; width: 48px; height: 48px; }
+.social-more { display: grid; place-items: center; background: var(--surface-muted); color: var(--text-sub); }
+.social-more svg { width: 22px; height: 22px; fill: currentColor; }
+.social-button.is-new { opacity: 0; transform: scale(.86); transition: none; }
+.social-row.is-leaving .social-button:not(.is-chosen) { opacity: .35; }
+.social-row.is-leaving { pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .social-button:hover { opacity: .86; } }
+
+/* The service account on the sign-up form, where the email field would be. */
+.social-account { display: grid; gap: 8px; margin: 20px 0 0; }
+.social-account > span { color: var(--text-sub); font-size: 13px; line-height: 1.25; font-weight: 600; }
+.social-account > div { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: var(--radius-m); background: var(--surface-muted); color: var(--grey-200); }
+.social-account .social-icon { flex: 0 0 32px; width: 32px; height: 32px; }
+.social-account strong, .social-name { display: flex; flex-direction: column; min-width: 0; color: var(--text); font: 600 16px/1.4 var(--font); }
+.social-account small, .social-name small { overflow: hidden; color: var(--text-soft); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Account page: linked services, then buttons to link the others. */
+.social-links { margin: 0; padding: 0; list-style: none; }
+.social-links li { display: flex; align-items: center; gap: 12px; min-height: 56px; overflow: hidden; color: var(--line); transition: height var(--dur-slow) var(--ease-out), opacity var(--dur-base) var(--ease); }
+.social-links li.is-leaving { height: 0 !important; opacity: 0; }
+.social-links .social-icon { flex: 0 0 32px; width: 32px; height: 32px; }
+.social-name { flex: 1; font-weight: 500; }
+.social-unlink { flex: 0 0 auto; min-height: 48px; margin-right: -12px; padding: 0 12px; border: 0; border-radius: var(--radius-m); background: none; color: var(--text-soft); font: 500 14px/1.25 var(--font); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .social-unlink:hover { color: var(--text); background: var(--surface-muted); } }
+.account-grid > .social-section > .social-add { margin: 20px 0 16px; color: var(--text-sub); font-size: 14px; font-weight: 600; }
+.social-links:empty + .social-add { margin-top: 0; }
+.social-section .social-row { justify-content: flex-start; max-width: none; margin: 0; }

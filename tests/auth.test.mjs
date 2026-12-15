@@ -12,9 +12,10 @@ const quizLimitsSchema=await fs.readFile(new URL('../auth-migrations/0005_studen
 const adminSchema=await fs.readFile(new URL('../auth-migrations/0006_admin.sql',import.meta.url),'utf8');
 const marketingSchema=await fs.readFile(new URL('../auth-migrations/0007_marketing_consent.sql',import.meta.url),'utf8');
 const profileSchema=await fs.readFile(new URL('../auth-migrations/0008_student_profile.sql',import.meta.url),'utf8');
+const socialSchema=await fs.readFile(new URL('../auth-migrations/0011_social_login.sql',import.meta.url),'utf8');
 const password='a-long-local-test-password';
 function setup(t){
- const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(schema);db.exec(sessionSchema);db.exec(awaitStudentSchema);db.exec(quizLimitsSchema);db.exec(adminSchema);db.exec(marketingSchema);db.exec(profileSchema);t.after(()=>db.close());
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(schema);db.exec(sessionSchema);db.exec(awaitStudentSchema);db.exec(quizLimitsSchema);db.exec(adminSchema);db.exec(marketingSchema);db.exec(profileSchema);db.exec(socialSchema);t.after(()=>db.close());
  const DB={
   prepare(sql){
    const args=[];
@@ -40,7 +41,7 @@ function setup(t){
  return {db,env,mails,get bots(){return bots;}};
 }
 function req(action,body={},extra={}){return new Request('https://localhost/api/auth/'+action,{method:'POST',headers:{Origin:'https://localhost','Content-Type':'application/json',...extra},body:JSON.stringify(body)});}
-const signup=(token='signup:1')=>({username:'student_1',email:'student@example.com',age14:true,terms:true,privacy:true,betaReset:true,consentVersion:'2026-12-03-terms',turnstile:token});
+const signup=(token='signup:1')=>({username:'student_1',email:'student@example.com',age14:true,terms:true,privacy:true,betaReset:true,consentVersion:'2026-12-15-social',turnstile:token});
 const tokenOf=mail=>mail.text.match(/#token=([a-f0-9]{64})/)[1];
 const codeOf=mail=>mail.text.match(/인증 코드: (\d{6})/)[1];
 const verifyCookie=response=>({Cookie:response.headers.get('Set-Cookie').split(';')[0]});

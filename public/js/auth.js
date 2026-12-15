@@ -68,7 +68,7 @@ form?.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||finished)return;
  if(action==='login'){if(event.timeStamp-pressedAt>2000)return;pressedAt=-1e9;}
  if(!validate())return;
- if(socialDelete){busy=true;enable();button.setAttribute('aria-busy','true');message('');try{const {url}=await api(`oauth/${socialDelete}/start`,{mode:'delete',deleteConfirm:true});finished=true;location.assign(url);}catch(e){message(e.message,'error');busy=false;button.removeAttribute('aria-busy');enable();}return;}
+ if(socialDelete){message('');try{const {url}=await api(`oauth/${socialDelete}/start`,{mode:'delete',deleteConfirm:true});location.assign(url);}catch(e){message(e.message,'error');}return;}
  if(!config||config.passwordAuthAvailable===false){message('회원 기능을 준비하고 있어요. 잠시 후 다시 시도해 주세요.','error');return;}
  if(usesBot&&!turnstileReady){message('로봇 확인을 완료해 주세요.','error');return;}
  document.querySelectorAll('.password-toggle[aria-pressed="true"]').forEach(toggle=>toggle.click());

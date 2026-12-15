@@ -67,7 +67,7 @@
     "BETA_MODE": "true",
     "PASSWORD_AUTH_AVAILABLE": "true",
     "AUTH_ORIGIN": "https://ygmhelper.xyz",
-    "OAUTH_STEAM": "off"
+    "OAUTH_STEAM": "on"
   },
   "triggers": {
     "crons": [

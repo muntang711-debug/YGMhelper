@@ -293,7 +293,9 @@ export async function authHandler(request,env,ctx) {
  if(action==='signup'&&!validEmail(email))return fail('이메일 주소를 확인해 주세요.',400,'email');
  if(action==='signup'&&!await limit(env,'signup:'+ip,5))return fail('요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
  if(!await verifyBot(body,request,env,action))return fail('로봇 확인을 다시 진행해 주세요.',403);
- if(action==='login'&&!await limit(env,'account:'+username,10))return fail('잠시 후 다시 시도해 주세요.',429);
+ // Per account and network, so guesses from one place cannot lock the owner out from another; the wider cap
+ // still bounds guessing spread over many networks.
+ if(action==='login'&&(!await limit(env,'account:'+username+':'+ip,10)||!await limit(env,'account:'+username,100)))return fail('잠시 후 다시 시도해 주세요.',429);
  let row;
  if(action==='signup'){
   if(env.REGISTRATION_OPEN!=='true')return fail('회원가입을 준비 중이에요.',503);

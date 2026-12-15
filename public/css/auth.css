@@ -442,8 +442,9 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .social-icon { display: block; width: 48px; height: 48px; }
 .social-more { display: grid; place-items: center; background: var(--surface-muted); color: var(--text-sub); }
 .social-more svg { width: 22px; height: 22px; fill: currentColor; }
-.social-button.is-new { opacity: 0; transform: scale(.86); transition: none; }
 @media (hover: hover) and (pointer: fine) { .social-button:hover { opacity: .86; } }
+/* After the hover rule so a new button under the pointer still fades in. */
+.social-button.is-new { opacity: 0; transform: scale(.86); transition: none; }
 
 /* The service account on the sign-up form, where the email field would be. */
 .social-account { display: grid; gap: 8px; margin: 20px 0 0; }

@@ -207,8 +207,12 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
   if(provider.openid){
    const callback=`${url.origin}/api/auth/oauth/${name}/callback?state=${state}`;
    const p=url.searchParams,claimed=p.get('openid.claimed_id')||'';
-   const id=claimed.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/)?.[1];
    if(p.get('openid.mode')==='cancel')return back(page,'cancelled',name);
+   // One value per field, and Steam's signature must cover every field read here: otherwise a second
+   // claimed_id could send Steam a genuine answer while this code reads someone else's Steam ID.
+   const fields=[...p.keys()].filter(k=>k.startsWith('openid.')),signed=new Set(String(p.get('openid.signed')).split(','));
+   if(new Set(fields).size!==fields.length||!['op_endpoint','claimed_id','identity','return_to','response_nonce','assoc_handle'].every(f=>signed.has(f)))throw Error('openid');
+   const id=claimed.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/)?.[1];
    if(p.get('openid.mode')!=='id_res'||p.get('openid.op_endpoint')!==provider.openid||p.get('openid.return_to')!==callback||p.get('openid.identity')!==claimed||!id)throw Error('openid');
    const check=new URLSearchParams();for(const [k,v] of p)if(k.startsWith('openid.'))check.set(k,v);check.set('openid.mode','check_authentication');
    const r=await fetch(provider.openid,{method:'POST',body:check,signal:AbortSignal.timeout(10000)});

@@ -75,11 +75,13 @@ export function mountBottomBar(bar) {
   function settle() {
     if (!bar.offsetWidth) return;
     current = selectedIndex();
-    measure(); render(); snap(); render();
+    // Labels snap open first, so the pill then reads the tab's final width.
+    measure(); snap(); render(); snap(); render();
     bar.classList.add("is-ready");
   }
   settle();
-  document.fonts?.ready.then(settle);
+  // Each Pretendard file that finishes loading can change the label widths, so measure again then.
+  document.fonts?.addEventListener("loadingdone", () => { if (!frame) settle(); });
   window.addEventListener("resize", () => { if (!frame) settle(); });
 
   const selection = new MutationObserver(() => {

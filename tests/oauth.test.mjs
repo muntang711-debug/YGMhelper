@@ -167,7 +167,7 @@ test('Steam answers are checked with Steam and must come back to our own address
  const {url,cookie}=await start(c,'steam');
  const returnTo=url.searchParams.get('openid.return_to');
  assert.match(returnTo,/^https:\/\/localhost\/api\/auth\/oauth\/steam\/callback\?state=[a-f0-9]{64}$/);
- const answer=(over={})=>new URLSearchParams({'openid.ns':'http://specs.openid.net/auth/2.0','openid.mode':'id_res','openid.op_endpoint':'https://steamcommunity.com/openid/login','openid.claimed_id':'https://steamcommunity.com/openid/id/76561197960287930','openid.identity':'https://steamcommunity.com/openid/id/76561197960287930','openid.return_to':returnTo,'openid.response_nonce':'n','openid.assoc_handle':'1','openid.signed':'signed','openid.sig':'s',...over});
+ const answer=(over={})=>new URLSearchParams({'openid.ns':'http://specs.openid.net/auth/2.0','openid.mode':'id_res','openid.op_endpoint':'https://steamcommunity.com/openid/login','openid.claimed_id':'https://steamcommunity.com/openid/id/76561197960287930','openid.identity':'https://steamcommunity.com/openid/id/76561197960287930','openid.return_to':returnTo,'openid.response_nonce':'n','openid.assoc_handle':'1','openid.signed':'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle','openid.sig':'s',...over});
  const state=new URL(returnTo).searchParams.get('state');
  const forged=await authHandler(get(`oauth/steam/callback?state=${state}&${answer({'openid.return_to':'https://evil.example/'})}`,{Cookie:cookie}),c.env);
  assert.equal(forged.headers.get('Location'),'/login.html#social=failed&p=steam');
@@ -182,4 +182,21 @@ test('Steam answers are checked with Steam and must come back to our own address
  assert.equal(good.headers.get('Location'),'/signup.html#social');
  const check=c.calls.at(-1);
  assert.equal(new URLSearchParams(check.opts.body).get('openid.mode'),'check_authentication');
+});
+
+test('a Steam answer cannot carry two values for one field to sign in as someone else',async t=>{
+ const c=setup(t);
+ const victim='https://steamcommunity.com/openid/id/76561197960287930',attacker='https://steamcommunity.com/openid/id/76561197960287931';
+ await passwordMember(c,{id:'victim'});
+ c.db.prepare("INSERT INTO member_identities (provider,subject,member_id,email,created_at) VALUES ('steam','76561197960287930','victim',NULL,0)").run();
+ // Steam vouches only for the attacker's own, genuinely signed answer.
+ t.mock.method(globalThis,'fetch',async(url,opts={})=>new Response(`is_valid:${new URLSearchParams(opts.body).get('openid.claimed_id')===attacker}\n`));
+ const {url,cookie}=await start(c,'steam');
+ const returnTo=url.searchParams.get('openid.return_to'),state=new URL(returnTo).searchParams.get('state');
+ const signed='signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle';
+ const base=`openid.ns=http://specs.openid.net/auth/2.0&openid.mode=id_res&openid.op_endpoint=https://steamcommunity.com/openid/login&openid.return_to=${encodeURIComponent(returnTo)}&openid.response_nonce=n&openid.assoc_handle=1&openid.signed=${signed}&openid.sig=s`;
+ const forged=`openid.claimed_id=${victim}&openid.identity=${victim}&${base}&openid.claimed_id=${attacker}&openid.identity=${attacker}`;
+ const r=await authHandler(get(`oauth/steam/callback?state=${state}&${forged}`,{Cookie:cookie}),c.env);
+ assert.equal(r.headers.get('Location'),'/login.html#social=failed&p=steam');
+ assert.equal(r.headers.getSetCookie().some(v=>v.startsWith('__Host-ygm_session=')&&!v.startsWith('__Host-ygm_session=;')),false);
 });

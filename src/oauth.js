@@ -73,7 +73,8 @@ const PROVIDERS = {
  steam:{openid:'https://steamcommunity.com/openid/login'}
 };
 const keys = (env,name) => ({id:env[`OAUTH_${name.toUpperCase()}_ID`],secret:env[`OAUTH_${name.toUpperCase()}_SECRET`]});
-const enabled = (env,name) => PROVIDERS[name]?.openid?env.OAUTH_STEAM==='on':!!(keys(env,name).id&&keys(env,name).secret);
+// OAUTH_OFF hides services whose keys stay registered, e.g. while the provider reviews the app.
+const enabled = (env,name) => !String(env.OAUTH_OFF||'').split(',').includes(name) && (PROVIDERS[name]?.openid?env.OAUTH_STEAM==='on':!!(keys(env,name).id&&keys(env,name).secret));
 export const socialProviders = env => Object.keys(PROVIDERS).filter(name=>enabled(env,name));
 
 const redirect = (location,cookies=[]) => {

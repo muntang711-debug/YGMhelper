@@ -58,6 +58,9 @@ test('only services with keys are offered, and Steam needs no keys',async t=>{
  const config=await (await authHandler(get('config'),c.env)).json();
  assert.deepEqual(config.social,['google','steam'],'a service needs both its ID and secret');
  assert.equal((await authHandler(post('oauth/naver/start',{}),c.env)).status,404);
+ c.env.OAUTH_OFF='google';
+ assert.deepEqual((await (await authHandler(get('config'),c.env)).json()).social,['steam'],'OAUTH_OFF hides a service with keys');
+ assert.equal((await authHandler(post('oauth/google/start',{}),c.env)).status,404);
 });
 
 test('the round trip carries a single-use state with PKCE, and a stranger cannot finish it',async t=>{

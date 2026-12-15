@@ -47,6 +47,8 @@ const PROVIDERS = {
   profile:async t=>{const u=await getJson('https://discord.com/api/users/@me',t);return {subject:String(u.id||''),email:verified(u.email,u.verified===true)};}},
  facebook:{auth:'https://www.facebook.com/dialog/oauth',token:'https://graph.facebook.com/oauth/access_token',scope:'public_profile',
   profile:async t=>({subject:String((await getJson('https://graph.facebook.com/me?fields=id',t)).id||''),email:null})},
+ pinterest:{auth:'https://www.pinterest.com/oauth/',token:'https://api.pinterest.com/v5/oauth/token',scope:'user_accounts:read',basic:true,
+  profile:async t=>({subject:String((await getJson('https://api.pinterest.com/v5/user_account',t)).id||''),email:null})},
  line:{auth:'https://access.line.me/oauth2/v2.1/authorize',token:'https://api.line.me/oauth2/v2.1/token',scope:'openid',pkce:true,
   profile:async(t,tokens,id)=>({subject:String(idClaims(tokens,id,/^https:\/\/access\.line\.me$/).sub||''),email:null})},
  twitch:{auth:'https://id.twitch.tv/oauth2/authorize',token:'https://id.twitch.tv/oauth2/token',scope:'openid user:read:email',extra:{claims:JSON.stringify({userinfo:{email:null,email_verified:null}})},

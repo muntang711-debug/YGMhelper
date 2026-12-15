@@ -68,7 +68,7 @@
     "PASSWORD_AUTH_AVAILABLE": "true",
     "AUTH_ORIGIN": "https://ygmhelper.xyz",
     "OAUTH_STEAM": "on",
-    "OAUTH_OFF": "naver,steam"
+    "OAUTH_OFF": "kakao,naver,github,gitlab,discord,steam"
   },
   "triggers": {
     "crons": [

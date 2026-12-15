@@ -1,7 +1,7 @@
 // Sign-in with other services: the round buttons on the sign-in and sign-up pages, the linked accounts on the
 // account page and the results the server sends back in the address hash. auth.js shares the page's config
 // and CSRF token through the "ygm:auth" event.
-const NAMES = {kakao:'카카오',naver:'네이버',google:'구글',microsoft:'마이크로소프트',github:'깃허브',discord:'디스코드',steam:'스팀',roblox:'로블록스',battlenet:'배틀넷',facebook:'페이스북',line:'라인',twitch:'트위치',kick:'킥',reddit:'레딧',gitlab:'깃랩',notion:'노션',dropbox:'드롭박스',zoom:'줌'};
+const NAMES = {kakao:'카카오',naver:'네이버',google:'구글',microsoft:'마이크로소프트',github:'깃허브',discord:'디스코드',steam:'스팀',epicgames:'에픽게임즈',roblox:'로블록스',battlenet:'배틀넷',facebook:'페이스북',line:'라인',twitch:'트위치',kick:'킥',reddit:'레딧',gitlab:'깃랩',notion:'노션',dropbox:'드롭박스',zoom:'줌'};
 const ORDER = Object.keys(NAMES);
 const FIRST = 4;
 const status = document.querySelector('#form-status');

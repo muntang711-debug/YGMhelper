@@ -65,6 +65,8 @@ const PROVIDERS = {
   profile:async t=>{const r=await fetch('https://api.dropboxapi.com/2/users/get_current_account',{method:'POST',headers:{Authorization:'Bearer '+t},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('profile');const u=await r.json();return {subject:String(u.account_id||''),email:verified(u.email,u.email_verified===true)};}},
  zoom:{auth:'https://zoom.us/oauth/authorize',token:'https://zoom.us/oauth/token',basic:true,pkce:true,
   profile:async t=>{const u=await getJson('https://api.zoom.us/v2/users/me',t);return {subject:String(u.id||''),email:verified(u.email,u.verified===1)};}},
+ epicgames:{auth:'https://www.epicgames.com/id/authorize',token:'https://api.epicgames.dev/epic/oauth/v2/token',scope:'basic_profile',basic:true,
+  profile:async(t,tokens)=>({subject:String(tokens.account_id||''),email:null})},
  // Steam still uses OpenID 2.0: no keys, no email, only the 64-bit Steam ID.
  steam:{openid:'https://steamcommunity.com/openid/login'}
 };

@@ -17,7 +17,7 @@ const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').r
 
 async function getJson(url,token,headers={}) {
  const r=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json','User-Agent':'YGMhelper/1.0',...headers},signal:AbortSignal.timeout(10000)});
- if(!r.ok)throw Error('profile');
+ if(!r.ok)throw Error(`profile ${r.status} ${new URL(url).hostname}`);
  return r.json();
 }
 // ID tokens here come straight from the service's token endpoint over TLS, so the claims are checked but the
@@ -199,7 +199,7 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
  if(step!=='callback'||request.method!=='GET')return fail('경로를 찾을 수 없어요.',404);
  const flow=await takeFlow(env,request,'start');
  const state=url.searchParams.get('state');
- if(!flow||flow.provider!==name||!validToken(state)||!equal(digest(state),flow.state))return back('/login.html','expired',name);
+ if(!flow||flow.provider!==name||!validToken(state)||!equal(digest(state),flow.state)){console.log(`oauth ${name} expired: ${flow?'state mismatch':'no flow'}`);return back('/login.html','expired',name);}
  const page=pageFor(flow.mode);
  if(maintenance)return back(page,'failed',name);
  let profile;
@@ -215,17 +215,17 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
    if(!r.ok||!/^is_valid:true$/m.test(await r.text()))throw Error('openid');
    profile={subject:id,email:null};
   }else{
-   if(url.searchParams.get('error'))return back(page,'cancelled',name);
+   if(url.searchParams.get('error')){console.log(`oauth ${name} error ${String(url.searchParams.get('error')).slice(0,40)} ${String(url.searchParams.get('error_description')||'').slice(0,120)}`);return back(page,'cancelled',name);}
    const code=url.searchParams.get('code');if(!code||code.length>2048)throw Error('code');
    const {id,secret}=keys(env,name);
    const form={grant_type:'authorization_code',code,redirect_uri:`${url.origin}/api/auth/oauth/${name}/callback`,...provider.basic?{}:{client_id:id,client_secret:secret},...flow.verifier?{code_verifier:flow.verifier}:{}};
    const r=await fetch(provider.token,{method:'POST',headers:{Accept:'application/json','Content-Type':provider.json?'application/json':'application/x-www-form-urlencoded','User-Agent':'YGMhelper/1.0',...provider.basic?{Authorization:'Basic '+btoa(`${id}:${secret}`)}:{}},body:provider.json?JSON.stringify(form):new URLSearchParams(form),signal:AbortSignal.timeout(10000)});
    const tokens=await r.json();
-   if(!r.ok||typeof tokens.access_token!=='string')throw Error('token');
+   if(!r.ok||typeof tokens.access_token!=='string')throw Error(`token ${r.status} ${String(tokens.error_code||tokens.error||'').slice(0,40)} ${String(tokens.error_description||'').slice(0,120)}`);
    profile=await provider.profile(tokens.access_token,tokens,id);
   }
   if(!profile.subject||profile.subject.length>200)throw Error('subject');
- }catch{return back(page,'failed',name);}
+ }catch(e){console.log(`oauth ${name} failed: ${String(e?.message||e).slice(0,200)}`);return back(page,'failed',name);}
 
  const identity=await env.DB.prepare('SELECT member_id FROM member_identities WHERE provider=? AND subject=?').bind(name,profile.subject).first();
  if(flow.mode==='link'||flow.mode==='delete'){

@@ -910,10 +910,8 @@ import { closeSelects, setupSelect } from "./custom-select.js";
   function refreshData({force = false} = {}) {
     lastRefreshAt = Date.now();
     const desktop = window.innerWidth > 760;
-    return Promise.all([
-      (desktop || state.mobileView === "meal") && loadMeal({force}),
-      (desktop || state.mobileView === "timetable") && loadTimetable({force})
-    ]);
+    if (desktop || state.mobileView === "meal") loadMeal({force});
+    if (desktop || state.mobileView === "timetable") loadTimetable({force});
   }
 
   function switchMobileView(view) {
@@ -1074,12 +1072,6 @@ import { closeSelects, setupSelect } from "./custom-select.js";
     window.addEventListener("focus", resume);
     window.setInterval(() => { if (lastToday !== formatDateParam(kstToday())) resume(); }, 60000);
 
-    // Pulling the page down (js/overscroll.js) reloads the data on screen instead of the whole page.
-    window.addEventListener("ygm:pull-refresh", event => {
-      event.preventDefault();
-      closeFloatingMenus();
-      event.detail.done = refreshData({force: true});
-    });
     refreshData();
   }
 

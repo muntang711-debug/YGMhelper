@@ -1,8 +1,9 @@
+import './social.js';
 import {readSession} from './session.js';
-let config,widget,csrf,turnstileReady=false,busy=false,finished=false;
+let config,widget,csrf,socialSignup=false,socialDelete='',turnstileReady=false,busy=false,finished=false;
 const form=document.querySelector('form'),status=document.querySelector('#form-status'),action=form?.dataset.action;
 const button=form?.querySelector('[type=submit]');
-const usesBot=['signup','login','forgot','resend'].includes(action);
+let usesBot=['signup','login','forgot','resend'].includes(action);
 // The account page has no form of its own; it and the withdrawal page both need a signed-in session.
 const accountPage=action==='delete'||document.body.classList.contains('account-page');
 document.querySelectorAll('.password-toggle').forEach(toggle=>{
@@ -67,14 +68,16 @@ form?.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||finished)return;
  if(action==='login'){if(event.timeStamp-pressedAt>2000)return;pressedAt=-1e9;}
  if(!validate())return;
+ if(socialDelete){busy=true;enable();button.setAttribute('aria-busy','true');message('');try{const {url}=await api(`oauth/${socialDelete}/start`,{mode:'delete',deleteConfirm:true});finished=true;location.assign(url);}catch(e){message(e.message,'error');busy=false;button.removeAttribute('aria-busy');enable();}return;}
  if(!config||config.passwordAuthAvailable===false){message('회원 기능을 준비하고 있어요. 잠시 후 다시 시도해 주세요.','error');return;}
  if(usesBot&&!turnstileReady){message('로봇 확인을 완료해 주세요.','error');return;}
  document.querySelectorAll('.password-toggle[aria-pressed="true"]').forEach(toggle=>toggle.click());
  const fields=new FormData(form);busy=true;enable();button.setAttribute('aria-busy','true');message('');
  try{
-  const data=await api(action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),terms:fields.has('terms'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),...(action==='signup'?{marketing:fields.has('marketing')}:{}),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
+  const data=await api(socialSignup?'oauth/signup':action,{username:fields.get('username'),email:fields.get('email'),password:fields.get('password'),age14:fields.has('age14'),terms:fields.has('terms'),privacy:fields.has('privacy'),betaReset:fields.has('betaReset'),...(action==='signup'?{marketing:fields.has('marketing')}:{}),consentVersion:config.consentVersion,token:linkToken,remember:fields.has('remember'),turnstile:usesBot?window.turnstile.getResponse(widget):''});
   finished=true;linkToken='';
-  if(data.verificationRequired||action==='resend')location.replace('/check-email');
+  if(socialSignup)location.replace(data.next==='student-verification'?'/student-verification.html':'/');
+  else if(data.verificationRequired||action==='resend')location.replace('/check-email');
   else if(action==='forgot')location.replace('/reset-email');
   else if(data.verified)location.replace(data.autoLogin?'/':'/email-verified');
   else if(data.reset){form.reset();location.replace('/password-changed');}
@@ -85,19 +88,30 @@ form?.addEventListener('submit',async event=>{
  finally{busy=false;button.removeAttribute('aria-busy');if(usesBot){turnstileReady=false;window.turnstile.reset(widget);}enable();}
 });
 form?.querySelectorAll('input').forEach(input=>{if(!input.id)input.id='consent-'+input.name;input.addEventListener('input',()=>clearError(input));input.addEventListener('change',()=>clearError(input));});
+document.addEventListener('ygm:social-delete',({detail})=>{socialDelete=detail;const field=form.elements.namedItem('password')?.closest('.auth-field');field?.remove();});
 async function main(){
  if(!form&&!accountPage)return;
  config=await api('config');
  if(config.passwordAuthAvailable===false){message('회원 기능을 점검하고 있어요. 잠시 후 다시 이용해 주세요.');return;}
  if(action==='signup'&&!config.registrationOpen){message('회원가입을 준비하고 있어요.');return;}
+ const page=action==='login'||action==='signup'?action:action==='delete'?'withdraw':accountPage?'account':'';
+ // A first sign-in with another service lands here to pick a username; the service stands in for the email.
+ if(action==='signup'&&location.hash==='#social'){
+  const {pending}=await api('oauth/signup');history.replaceState(null,'',location.pathname);
+  if(!pending){finished=true;message('시간이 지나 처음부터 다시 해야 해요. 로그인 화면에서 다시 시도해 주세요.','error');return;}
+  socialSignup=true;usesBot=false;form.elements.namedItem('email').closest('.auth-field').remove();document.querySelector('#robot-check').remove();
+  document.dispatchEvent(new CustomEvent('ygm:social-signup',{detail:pending}));
+ }
  if(['verify','reset'].includes(action)&&!/^[a-f0-9]{64}$/.test(linkToken)){finished=true;message('올바른 링크가 없어요. 메일에 있는 링크로 접속해 주세요.','error');return;}
  if(accountPage){
   const {ok,body:session}=await readSession();if(!ok||!session.ok)throw Error(session.error||'요청을 처리하지 못했어요.');if(!session.user){location.replace('/login.html');return;}csrf=session.csrf;
   document.querySelector('#account-user').textContent=session.user.username+'님';
   const studentStatus=document.querySelector('#student-status');if(studentStatus)studentStatus.textContent=session.user.studentVerified?'학생 인증을 마쳤어요.':session.user.studentVerificationBlocked?'학생 인증 시도가 차단됐어요.':'아직 인증하지 않았어요.';
   const studentLink=document.querySelector('#student-verify-link');if(studentLink)studentLink.hidden=!!session.user.studentVerified||!!session.user.studentVerificationBlocked;
+  document.dispatchEvent(new CustomEvent('ygm:auth',{detail:{config,csrf,page}}));
   document.querySelector('#logout')?.addEventListener('click',async()=>{try{await api('logout',{});try{localStorage.removeItem('ygmhelper-timetables-v1');}catch{}location.replace('/');}catch(e){message(e.message,'error');}});
- }else if(usesBot){
+ }else if(page&&!socialSignup)document.dispatchEvent(new CustomEvent('ygm:auth',{detail:{config,csrf,page}}));
+ if(!accountPage&&usesBot){
   if(!config.sitekey){message('로봇 확인 설정을 준비하고 있어요.');return;}
   const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   // The robot check is drawn again in the new colours when the theme changes; it checks again on its own.

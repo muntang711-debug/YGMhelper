@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {createSafeStorage} from '../public/js/common.js';
 
-const script=(await fs.readFile(new URL('../public/js/auth.js',import.meta.url),'utf8')).replace(/^import[^\n]+\n/,'');
+const script=(await fs.readFile(new URL('../public/js/auth.js',import.meta.url),'utf8')).replace(/^(?:import[^\n]+\n)+/,'');
 test('auth steps have a single page shell and never duplicate the login form',async()=>{
  for(const page of ['login','signup','account','withdraw','forgot','reset','verify','resend','check-email','reset-email','password-changed','email-verified']){
   const html=await fs.readFile(new URL(`../public/${page}.html`,import.meta.url),'utf8');const dom=new JSDOM(html);const d=dom.window.document;

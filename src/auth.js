@@ -4,36 +4,37 @@ import {readBounded, SECURITY_HEADERS} from './http.js';
 import {renderAuthEmail, renderMarketingEmail} from './auth-email.js';
 import {unsubscribeMember} from './campaign.js';
 import {CLASS_COUNTS} from '../public/js/common.js';
+import {oauthHandler, socialProviders} from './oauth.js';
 
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-const digest = value => hex(sha256(encoder.encode(value)));
+export const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+export const digest = value => hex(sha256(encoder.encode(value)));
 const cookieName = '__Host-ygm_session';
-const consentVersion = '2026-12-03-terms';
-const reply = (body,status=200,extra={}) => Response.json(body,{status,headers:{...SECURITY_HEADERS,'Cache-Control':'no-store',...extra}});
-const fail = (error,status=400,field) => reply({ok:false,error,...field?{field}:{}},status);
-const cookie = (token,persistent=false) => `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict${!token?'; Max-Age=0':persistent?'; Max-Age=2592000':''}`;
+export const consentVersion = '2026-12-15-social';
+export const reply = (body,status=200,extra={}) => Response.json(body,{status,headers:{...SECURITY_HEADERS,'Cache-Control':'no-store',...extra}});
+export const fail = (error,status=400,field) => reply({ok:false,error,...field?{field}:{}},status);
+export const cookie = (token,persistent=false) => `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict${!token?'; Max-Age=0':persistent?'; Max-Age=2592000':''}`;
 const verificationCookie = value => `__Host-ygm_verify=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${value?1800:0}`;
-const readCookie=(request,name)=>request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)||'';
+export const readCookie=(request,name)=>request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)||'';
 const validPassword = value => typeof value==='string' && Array.from(value).length>=1 && Array.from(value).length<=128 && encoder.encode(value).length<=512;
 const validNewPassword = value => validPassword(value) && Array.from(value).length>=10 && Array.from(value).length<=64;
 const validEmail = value => typeof value==='string' && value.length<=254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(value);
-const validToken = value => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
+export const validToken = value => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
 export const passwordHash = async (password,salt) => hex(await pbkdf2Async(sha256,password,salt,{c:600000,dkLen:32}));
-function equal(a,b) { if(typeof a!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0; }
+export function equal(a,b) { if(typeof a!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0; }
 export const sessionCsrfValid = (request,session) => !!session && equal(request.headers.get('X-CSRF-Token'),session.csrf);
 export const memberRatingKey = id => digest(`member:${id}`);
 export const isVerifiedStudent = session => Number(session?.student_verified_at) > 0;
 const studentIpKey = request => digest('student-quiz-ip:'+(request.headers.get('CF-Connecting-IP')||'local'));
-const studentIpBlocked = async (request,env) => !!await env.DB.prepare('SELECT ip_hash FROM student_quiz_ip_blocks WHERE ip_hash=?').bind(studentIpKey(request)).first();
+export const studentIpBlocked = async (request,env) => !!await env.DB.prepare('SELECT ip_hash FROM student_quiz_ip_blocks WHERE ip_hash=?').bind(studentIpKey(request)).first();
 const studentLocked = (error = '학생 인증 기회를 모두 사용했어요.') => reply({ok:false,error,code:'STUDENT_VERIFICATION_LOCKED'},429);
 async function bump(env,key,period=900000) {
  const now=Date.now(),bucket=Math.floor(now/period);
  const row=await env.DB.prepare('INSERT INTO auth_attempts (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(digest(key+':'+bucket),now+period).first();
  return row.count;
 }
-const limit = async (env,key,max,period=900000) => await bump(env,key,period)<=max;
+export const limit = async (env,key,max,period=900000) => await bump(env,key,period)<=max;
 
 // Sign-up email verification uses a 6-digit code. The code is stored only as a hash bound to the member,
 // can be tried only from the browser that signed up (its verify cookie), expires after 10 minutes and is
@@ -48,7 +49,7 @@ function newCode() {
  do crypto.getRandomValues(box); while(box[0]>=4294000000);
  return String(box[0]%1000000).padStart(6,'0');
 }
-const maskEmail = email => {const [local,domain]=String(email).split('@');return `${local.slice(0,Math.min(2,local.length-1))}${'*'.repeat(Math.max(1,Math.min(6,local.length-2)))}@${domain}`;};
+export const maskEmail = email => {const [local,domain]=String(email).split('@');return `${local.slice(0,Math.min(2,local.length-1))}${'*'.repeat(Math.max(1,Math.min(6,local.length-2)))}@${domain}`;};
 async function pendingVerification(request,env) {
  const browser=readCookie(request,'__Host-ygm_verify');
  if(!validToken(browser))return null;
@@ -113,18 +114,19 @@ async function authMail(env,member,kind) {
  try{await env.EMAIL.send({from:{email:'noreply@ygmhelper.xyz',name:'YGMhelper'},to:member.email,replyTo:'support@ygmhelper.xyz',subject,...content});}catch{await env.DB.prepare('DELETE FROM auth_tokens WHERE token_hash=?').bind(hash).run();throw Error('EMAIL_FAILED');}
 }
 // The law on promotional email (정보통신망법 제50조) asks that the member be told the result of agreeing or withdrawing.
-async function marketingMail(env,email,agreed,at) {
+export async function marketingMail(env,email,agreed,at) {
  if(!env.EMAIL?.send||!email)return;
  if(!await limit(env,'mail-global',100,86400000))throw Error('EMAIL_LIMIT');
  await env.EMAIL.send({from:{email:'noreply@ygmhelper.xyz',name:'YGMhelper'},to:email,replyTo:'support@ygmhelper.xyz',subject:'YGMhelper 광고성 정보 수신 설정 결과',...renderMarketingEmail(agreed,at)});
 }
-function defer(ctx,promise) {if(ctx?.waitUntil){ctx.waitUntil(promise.catch(()=>console.error(JSON.stringify({event:'auth_mail_error'}))));return Promise.resolve();}return promise;}
+export function defer(ctx,promise) {if(ctx?.waitUntil){ctx.waitUntil(promise.catch(()=>console.error(JSON.stringify({event:'auth_mail_error'}))));return Promise.resolve();}return promise;}
 export async function authHandler(request,env,ctx) {
  const ratingDB=env.AUTH_DB?env.DB:null;
  env={...env,DB:env.AUTH_DB||env.DB};const url=new URL(request.url),action=url.pathname.split('/').pop();
  if(request.method!=='GET'&&request.method!=='HEAD')sessionsByDb.get(env.DB)?.clear();
  if(env.MEMBERSHIP_ENABLED!=='true')return fail('회원 기능을 준비 중이에요.',503);
- if(action==='config'&&request.method==='GET')return reply({ok:true,sitekey:env.TURNSTILE_SITEKEY||'',consentVersion,registrationOpen:env.REGISTRATION_OPEN==='true',passwordAuthAvailable:env.PASSWORD_AUTH_AVAILABLE!=='false'});
+ if(url.pathname.startsWith('/api/auth/oauth/'))return oauthHandler(request,env,ctx,ratingDB);
+ if(action==='config'&&request.method==='GET')return reply({ok:true,sitekey:env.TURNSTILE_SITEKEY||'',consentVersion,registrationOpen:env.REGISTRATION_OPEN==='true',passwordAuthAvailable:env.PASSWORD_AUTH_AVAILABLE!=='false',social:socialProviders(env)});
  if(action==='session'&&request.method==='GET'){const s=await memberSession(request,env);return reply({ok:true,user:s?{username:s.username,studentVerified:isVerifiedStudent(s),studentVerificationAttemptsRemaining:Math.max(0,5-s.student_quiz_attempts),studentVerificationBlocked:!isVerifiedStudent(s)&&(s.student_quiz_attempts>=5||await studentIpBlocked(request,env)),marketingEmail:s.marketing_email===1,marketingEmailAt:s.marketing_email_at??null,studentProfile:isVerifiedStudent(s)&&s.student_grade?{grade:s.student_grade,class:s.student_class,number:s.student_number}:null}:null,csrf:s?.csrf||null});}
  if(action==='verify-status'&&request.method==='GET'){
   const pending=await pendingVerification(request,env);
@@ -168,6 +170,7 @@ export async function authHandler(request,env,ctx) {
   if(!session)return fail('다시 로그인해 주세요.',401);
   if(!sessionCsrfValid(request,session))return fail('페이지를 새로고침한 후 다시 시도해 주세요.',403);
   if(typeof body.marketingEmail!=='boolean')return fail('요청을 확인해 주세요.');
+  if(!session.email)return fail('이메일이 없는 계정이라 소식을 받을 수 없어요.');
   if(!await limit(env,'marketing:'+session.id,10))return fail('잠시 후 다시 시도해 주세요.',429);
   const agreed=body.marketingEmail;
   if((session.marketing_email===1)===agreed)return reply({ok:true,marketingEmail:agreed,marketingEmailAt:session.marketing_email_at??null});
@@ -211,8 +214,7 @@ export async function authHandler(request,env,ctx) {
    if(!validPassword(body.password))return fail('비밀번호를 입력해 주세요.',400,'password');
    const row=await env.DB.prepare('SELECT password_hash,salt FROM members WHERE id=?').bind(session.id).first();
    if(!equal(await passwordHash(body.password,row.salt),row.password_hash))return fail('비밀번호가 일치하지 않아요.',403,'password');
-   if(ratingDB)await ratingDB.prepare('DELETE FROM meal_ratings WHERE voter_key=?').bind(memberRatingKey(session.id)).run();
-   await env.DB.batch([env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(session.id),env.DB.prepare('DELETE FROM member_sessions WHERE member_id=?').bind(session.id),env.DB.prepare('DELETE FROM members WHERE id=?').bind(session.id)]);
+   await deleteMember(env,ratingDB,session.id);
   }else await env.DB.prepare('DELETE FROM member_sessions WHERE token_hash=?').bind(session.token_hash).run();
   return reply({ok:true},200,{'Set-Cookie':cookie('')});
  }
@@ -314,7 +316,13 @@ export async function authHandler(request,env,ctx) {
  if(row.email_verified!==1)return reply({ok:false,error:'이메일 인증을 완료해 주세요.',code:'EMAIL_UNVERIFIED'},403);
  return createSession(request,env,row,body.remember===true);
 }
-async function createSession(request,env,row,persistent=false,extra={}) {
+// Everything a member leaves behind goes at once: ratings, links to other services, sign-ins and the account.
+export async function deleteMember(env,ratingDB,id) {
+ if(ratingDB)await ratingDB.prepare('DELETE FROM meal_ratings WHERE voter_key=?').bind(memberRatingKey(id)).run();
+ await env.DB.batch([env.DB.prepare('DELETE FROM auth_tokens WHERE member_id=?').bind(id),env.DB.prepare('DELETE FROM member_sessions WHERE member_id=?').bind(id),env.DB.prepare('DELETE FROM member_identities WHERE member_id=?').bind(id),env.DB.prepare('DELETE FROM oauth_flows WHERE data LIKE ?').bind(`%"member":"${id}"%`),env.DB.prepare('DELETE FROM members WHERE id=?').bind(id)]);
+ sessionsByDb.get(env.DB)?.clear();
+}
+export async function createSession(request,env,row,persistent=false,extra={}) {
  const token=random(),csrf=random(),now=Date.now();
  const old=readCookie(request,cookieName);
  await env.DB.batch([

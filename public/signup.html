@@ -10,7 +10,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/fonts/pretendard-1.3.9/pretendard.css">
   <link rel="stylesheet" href="/css/style.css?v=20261109-layout">
-  <link rel="stylesheet" href="/css/auth.css?v=20261110-hover">
+  <link rel="stylesheet" href="/css/auth.css?v=20261215-social">
 </head>
 <body class="auth-page">
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -38,7 +38,7 @@
 <label class="check-label"><input type="checkbox" name="privacy" required aria-describedby="privacy-notice"><span class="check-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4.5 10 3.5 3.5 7.5-7.5"/></svg></span><span>개인정보 수집·이용에 동의해요 <small>필수</small></span></label>
 <dl class="consent-notice" id="privacy-notice">
 <div><dt>목적</dt><dd>회원 식별, 로그인, 이메일 인증, 비밀번호 재설정</dd></div>
-<div><dt>항목</dt><dd>아이디, 이메일, 비밀번호(해시로 저장)</dd></div>
+<div><dt>항목</dt><dd>아이디, 이메일, 비밀번호(해시로 저장). 다른 계정으로 가입하면 비밀번호 대신 그 서비스의 회원 식별값</dd></div>
 <div><dt>보유 기간</dt><dd>탈퇴할 때까지(인증하지 않은 계정은 24시간)</dd></div>
 <div><dt>거부할 권리</dt><dd>동의하지 않을 수 있어요. 그러면 회원가입을 할 수 없지만 급식과 비회원 시간표는 볼 수 있어요. <a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침 전문</a></dd></div>
 </dl>
@@ -53,6 +53,7 @@
 </fieldset>
 <div id="robot-check"></div><p id="form-status" role="status"></p><button class="auth-submit" type="submit" disabled>회원가입</button>
 </form>
+<div id="social-login" class="social-login" hidden><p class="social-caption">다른 계정으로 가입</p></div>
 <p class="auth-bottom">이미 계정이 있나요? <a href="/login.html">로그인</a></p>
 
       </div>
@@ -67,7 +68,7 @@
     </footer>
   </div>
   <script src="/js/site-theme.js" type="module"></script>
-  <script src="/js/auth.js?v=20261121-email-proof" type="module"></script>
+  <script src="/js/auth.js?v=20261215-social" type="module"></script>
   <script src="/js/form-motion.js" type="module"></script>
   <script src="/js/membership.js" type="module"></script>
 </body>

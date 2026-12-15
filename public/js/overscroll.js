@@ -21,7 +21,7 @@ let side = 0; // Edge the current pieces were picked for.
 let anchor = 0; // Pull the spring settles at: 0, or the refresh gap while refreshing.
 let refreshing = false;
 let mark = null;
-let touched = false; // The current stretch came from a finger, so the refresh mark may show.
+let touched = false; // The current stretch came from a finger that may refresh, so the refresh mark may show.
 
 const maxScroll = () => root.scrollHeight - innerHeight;
 const atTop = () => scrollY <= 0;
@@ -133,12 +133,13 @@ function innerScroller(el, dy) {
   return false;
 }
 
-// Touch: the stretch follows the finger directly.
+// Touch: the stretch follows the finger directly. Only a touch that starts with the page already resting at the top
+// can refresh, as in native apps: a swipe that scrolls up into the top, or catches a fling's bounce, just stretches.
 let touch = null;
 let flung = 0;
 addEventListener("touchstart", event => {
   touch = event.touches.length === 1 && !blocked()
-    ? {x: event.touches[0].clientX, y: event.touches[0].clientY, lastY: event.touches[0].clientY, target: event.target, mode: ""}
+    ? {x: event.touches[0].clientX, y: event.touches[0].clientY, lastY: event.touches[0].clientY, target: event.target, mode: "", armed: atTop() && (!pull || touched)}
     : null;
   if (touch && pull) { held = true; speed = 0; } // Catching a stretch that is easing back.
 }, {passive: true});
@@ -157,11 +158,11 @@ addEventListener("touchmove", event => {
   const next = pull + dy;
   pull = pull && Math.sign(next) !== Math.sign(pull) ? 0 : next;
   held = pull !== 0;
-  if (held) { touched = true; if (event.cancelable) event.preventDefault(); run(); }
+  if (held) { if (touch.armed) touched = true; if (event.cancelable) event.preventDefault(); run(); }
 }, {passive: false});
 function release() {
   if (touch?.mode === "page") flung = performance.now();
-  if (touch?.mode === "page" && !refreshing && stretch(pull) >= ARM) void refresh();
+  if (touch?.mode === "page" && touch.armed && !refreshing && stretch(pull) >= ARM) void refresh();
   touch = null;
   held = false;
 }

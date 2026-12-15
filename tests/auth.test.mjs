@@ -146,6 +146,7 @@ test('session expiry and account rate limits are enforced',async t=>{
  const c=setup(t),r=await register(c),cookie=r.headers.get('Set-Cookie').split(';')[0];c.db.exec('UPDATE member_sessions SET expires_at=0');assert.equal(await memberSession(new Request('https://localhost',{headers:{Cookie:cookie}}),c.env),null);
  for(let i=0;i<10;i++)await authHandler(req('login',{username:'target',password,turnstile:'login:limit'+i}),c.env);
  const before=c.bots;assert.equal((await authHandler(req('login',{username:'target',password,turnstile:'login:last'}),c.env)).status,429);assert.equal(c.bots,before+1);
+ assert.equal((await authHandler(req('login',{username:'target',password,turnstile:'login:elsewhere'},{'CF-Connecting-IP':'203.0.113.9'}),c.env)).status,401,'another network is not locked out');
 });
 test('failed bot checks use IP quotas without consuming login or recovery quotas for the account',async t=>{
  const c=setup(t);

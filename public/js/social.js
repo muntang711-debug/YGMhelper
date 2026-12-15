@@ -39,7 +39,6 @@ async function startSocial(name, csrf, body) {
 function buttonRow(names, mode, csrf, label) {
   const row = document.createElement('div');
   row.className = 'social-row';
-  let busy = false;
   const make = name => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -47,13 +46,10 @@ function buttonRow(names, mode, csrf, label) {
     button.setAttribute('aria-label', label(NAMES[name]));
     button.title = NAMES[name];
     button.innerHTML = icon(name);
-    button.addEventListener('click', async () => {
-      if (busy) return;
-      busy = true; row.classList.add('is-leaving'); button.classList.add('is-chosen');
+    button.addEventListener('click', () => {
       const remember = document.querySelector('#remember')?.checked === true;
       const next = new URLSearchParams(location.search).get('next');
-      try { await startSocial(name, csrf, {mode, remember, next}); }
-      catch (e) { busy = false; row.classList.remove('is-leaving'); button.classList.remove('is-chosen'); say(e.message); }
+      startSocial(name, csrf, {mode, remember, next}).catch(e => say(e.message));
     });
     return button;
   };

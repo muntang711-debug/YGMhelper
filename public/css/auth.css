@@ -443,8 +443,6 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .social-more { display: grid; place-items: center; background: var(--surface-muted); color: var(--text-sub); }
 .social-more svg { width: 22px; height: 22px; fill: currentColor; }
 .social-button.is-new { opacity: 0; transform: scale(.86); transition: none; }
-.social-row.is-leaving .social-button:not(.is-chosen) { opacity: .35; }
-.social-row.is-leaving { pointer-events: none; }
 @media (hover: hover) and (pointer: fine) { .social-button:hover { opacity: .86; } }
 
 /* The service account on the sign-up form, where the email field would be. */

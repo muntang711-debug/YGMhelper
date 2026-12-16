@@ -60,7 +60,7 @@ function profile(member){return [[member.student_grade,'학년'],[member.student
 // On phones a member is one line; tapping the name opens the rest of the row in place.
 function toggle(member,row){
  const el=node('button',undefined,'admin-row-toggle');el.type='button';el.setAttribute('aria-expanded','false');
- el.append(node('strong',member.username),node('span',(profile(member)||'학년·반·번호 미입력')+' · 학생 '+(member.student_verified_at?'인증':'미인증'),'admin-sub'),node('span',member.email||'','admin-sub admin-toggle-email'));
+ el.append(node('strong',member.username),node('span',(profile(member)||'학년·반·번호 미입력')+', 학생 '+(member.student_verified_at?'인증':'미인증'),'admin-sub'),node('span',member.email||'','admin-sub admin-toggle-email'));
  el.addEventListener('click',()=>{const open=!row.classList.contains('is-open');row.classList.toggle('is-open',open);el.setAttribute('aria-expanded',String(open));});
  return el;
 }
@@ -72,12 +72,12 @@ function marketing(member){
 // Promotional mail: the first press arms the button, the second sends batch after batch until no one is left.
 function renderCampaign(c){
  const box=node('div',undefined,'admin-campaign');
- const count=node('p',`보낼 사람 ${c.pending}명 · 보낸 사람 ${c.sent}명`);box.append(node('strong',c.subject),count,node('p',!c.ready?'수신 거부 키나 메일 발송 설정이 없어 보낼 수 없어요.':!c.windowOpen?'광고 메일은 오전 8시부터 오후 9시 전까지만 보낼 수 있어요.':'마케팅 수신에 동의한 회원에게만 보내요.','admin-note'));
+ const count=node('p',`보낼 사람 ${c.pending}명, 보낸 사람 ${c.sent}명`);box.append(node('strong',c.subject),count,node('p',!c.ready?'수신 거부 키나 메일 발송 설정이 없어 보낼 수 없어요.':!c.windowOpen?'광고 메일은 오전 8시부터 오후 9시 전까지만 보낼 수 있어요.':'마케팅 수신에 동의한 회원에게만 보내요.','admin-note'));
  if(c.ready&&c.windowOpen&&c.pending>0){
   const send=node('button',`${c.pending}명에게 보내기`);send.type='button';
   send.addEventListener('click',()=>{
    if(!send.dataset.armed){send.dataset.armed='1';send.textContent=`한 번 더 누르면 ${c.pending}명에게 보내요`;return;}
-   void perform(send,async()=>{let left;do{const r=await api('campaign',{campaign:c.id});if(r.failed)throw new Error(`${r.sent}명에게 보낸 뒤 발송이 실패했어요. 잠시 후 다시 시도해 주세요.`);left=r.remaining;count.textContent=`보낼 사람 ${left}명 · 보낸 사람 ${c.sent+c.pending-left}명`;}while(left>0);});
+   void perform(send,async()=>{let left;do{const r=await api('campaign',{campaign:c.id});if(r.failed)throw new Error(`${r.sent}명에게 보낸 뒤 발송이 실패했어요. 잠시 후 다시 시도해 주세요.`);left=r.remaining;count.textContent=`보낼 사람 ${left}명, 보낸 사람 ${c.sent+c.pending-left}명`;}while(left>0);});
   });
   box.append(send);
  }

@@ -58,8 +58,8 @@ test('every member and block cell names its column so phones can list rows',asyn
 test('on phones a member folds to one summary line and opens in place',async t=>{
  const {d}=await boot(t,{authenticated:true});
  const [empty,filled]=d.querySelectorAll('#admin-list tbody tr'),toggle=filled.querySelector('.admin-row-toggle');
- assert.equal(empty.querySelector('.admin-row-toggle .admin-sub').textContent,'학년·반·번호 미입력 · 학생 미인증');
- assert.equal(toggle.querySelector('.admin-sub').textContent,'2학년 7반 15번 · 학생 인증');
+ assert.equal(empty.querySelector('.admin-row-toggle .admin-sub').textContent,'학년·반·번호 미입력, 학생 미인증');
+ assert.equal(toggle.querySelector('.admin-sub').textContent,'2학년 7반 15번, 학생 인증');
  assert.equal(toggle.getAttribute('aria-expanded'),'false');assert(!filled.classList.contains('is-open'));
  toggle.click();assert.equal(toggle.getAttribute('aria-expanded'),'true');assert(filled.classList.contains('is-open'));assert(!empty.classList.contains('is-open'));
  toggle.click();assert.equal(toggle.getAttribute('aria-expanded'),'false');assert(!filled.classList.contains('is-open'));

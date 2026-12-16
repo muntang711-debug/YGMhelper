@@ -217,8 +217,8 @@ body.modal-open { overflow: hidden; }
 }
 
 /* universal pressed state: dark overlay on the resting fill */
-:is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .meal-rating-option, .membership-gate a) { position: relative; }
-:is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .membership-gate a)::after {
+:is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .meal-rating-option, .membership-gate a, .account-logout, .social-unlink, .delete-row, .password-toggle, .text-button, .app-banner-install, .app-banner-later, .auth-submit) { position: relative; }
+:is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .membership-gate a, .account-logout, .social-unlink, .delete-row, .password-toggle, .text-button, .app-banner-install, .app-banner-later, .auth-submit)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -228,7 +228,10 @@ body.modal-open { overflow: hidden; }
   pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease);
 }
-@media (hover: hover) and (pointer: fine) { :is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .membership-gate a):active:not(:disabled)::after { opacity: .5; } }
+@media (hover: hover) and (pointer: fine) {
+  :is(.auth-submit, .app-banner-install):not(.hold-button):not(:disabled):hover::after { opacity: .12; }
+  :is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .membership-gate a, .account-logout, .social-unlink, .delete-row, .password-toggle, .text-button, .app-banner-install, .app-banner-later, .auth-submit):active:not(:disabled)::after { opacity: .5; }
+}
 
 /* ---------- Layout ---------- */
 .page-shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 40px 0 64px; }
@@ -930,12 +933,11 @@ main:focus { outline: none; }
 .app-banner-dialog:focus { outline: none; }
 .app-banner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); }
 .app-banner-install { grid-column: 1 / -1; }
-.app-banner-install, .app-banner-later { min-height: 54px; border-radius: var(--radius-l); font: 600 17px/1.25 var(--font); cursor: pointer; transition: background-color var(--dur-base) var(--ease); }
+.app-banner-install, .app-banner-later { min-height: 56px; border-radius: var(--radius-xl); font: 600 17px/1.25 var(--font); cursor: pointer; transition: background-color var(--dur-base) var(--ease); }
 .app-banner-install { background: var(--accent); color: var(--accent-contrast); }
-.app-banner-later { min-height: 52px; background: var(--surface-muted); color: var(--text-sub); font-size: 16px; }
+.app-banner-later { background: var(--surface-muted); color: var(--text-sub); }
 :root[data-theme="dark"] .app-banner-later { background: var(--grey-200); }
 @media (hover: hover) and (pointer: fine) {
-  .app-banner-install:hover { filter: brightness(.94); }
   .app-banner-later:hover { color: var(--text); background: var(--grey-200); }
   :root[data-theme="dark"] .app-banner-later:hover { background: var(--grey-300); }
 }

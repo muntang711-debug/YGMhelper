@@ -129,7 +129,7 @@ button[aria-busy="true"]::before {
 
 /* text buttons under forms */
 .auth-links { display: flex; align-items: center; justify-content: center; margin-top: 20px; }
-.auth-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; color: var(--text-soft); font-size: 14px; font-weight: 500; text-decoration: none; }
+.auth-links a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; color: var(--text-soft); font-size: 14px; font-weight: 500; text-decoration: none; }
 .auth-links a + a { position: relative; }
 .auth-links a + a::before { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: 12px; background: var(--line); transform: translateY(-50%); }
 .auth-bottom { margin: 24px 0 0; color: var(--text-soft); font-size: 14px; text-align: center; }
@@ -218,7 +218,7 @@ button[aria-busy="true"]::before {
 .withdraw-steps li::marker { color: var(--text-soft); }
 .withdraw-steps ul + p { margin: 12px 0 0; }
 .withdraw-steps form { margin-top: 32px; padding-bottom: 4px; }
-.withdraw-page .check-label { margin: 20px 0 0; }
+.withdraw-page .check-label { align-items: center; min-height: 48px; margin: 12px 0 0; }
 .withdraw-page .danger { margin-top: 8px; }
 
 @media (hover: hover) and (pointer: fine) {
@@ -273,8 +273,8 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .legal-items > li + li, .legal-clauses .legal-items, p + .legal-items { margin-top: 4px; }
 .legal-toc { margin: 24px 0 0; padding: 16px 20px; border-radius: var(--radius-xl); background: var(--surface-muted); }
 .legal-toc ol { padding: 0; list-style: none; columns: 2; column-gap: 32px; }
-.legal-toc li { font-size: 14px; line-height: 2; }
-.legal-toc a { color: var(--text-sub); text-decoration: none; }
+.legal-toc li { font-size: 14px; line-height: 1.5; }
+.legal-toc a { display: inline-flex; align-items: center; min-height: 48px; color: var(--text-sub); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .legal-toc a:hover { color: var(--accent-text); text-decoration: underline; } }
 .legal-table { margin: 12px 0; overflow-x: auto; border-radius: var(--radius-xl); box-shadow: inset 0 0 0 1px var(--line); }
 .legal-table table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; line-height: 1.6; }

@@ -216,8 +216,12 @@ body.modal-open { overflow: hidden; }
   .icon-button:hover:not(:disabled), .member-link:hover { background: var(--surface-muted); color: var(--text); }
 }
 
+/* Touch targets: anything drawn smaller than 48px keeps its look but gets an invisible 48px area around it. */
+:where(.member-link, .icon-button, .timetable-switch button, .date-trigger, .select-trigger, .date-step, .date-today, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .allergen-close, .membership-gate a, .password-toggle, .text-button, .mail-help summary, .student-back, .site-footer nav a, .rating-login, .account-grid .primary-link, .admin-content button:not(.auth-submit), .brand, .legal-toc a, .auth-bottom a, .check-label) { position: relative; }
+:is(.member-link, .icon-button, .timetable-switch button, .date-trigger, .select-trigger, .date-step, .date-today, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .allergen-close, .membership-gate a, .password-toggle, .text-button, .mail-help summary, .student-back, .site-footer nav a, .rating-login, .account-grid .primary-link, .admin-content button:not(.auth-submit), .brand, .legal-toc a, .auth-bottom a, .check-label)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: max(100%, 48px); transform: translate(-50%, -50%); }
+
 /* universal pressed state: dark overlay on the resting fill */
-:is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .meal-rating-option, .membership-gate a, .account-logout, .social-unlink, .delete-row, .password-toggle, .text-button, .app-banner-install, .app-banner-later, .auth-submit) { position: relative; }
+:is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .meal-rating-option, .membership-gate a, .account-logout, .social-unlink, .delete-row, .text-button, .app-banner-install, .app-banner-later, .auth-submit) { position: relative; }
 :is(.icon-button, .member-link, .date-trigger, .select-trigger, .calendar-nav, .allergy-button, .load-retry, .rating-retry, .membership-gate a, .account-logout, .social-unlink, .delete-row, .password-toggle, .text-button, .app-banner-install, .app-banner-later, .auth-submit)::after {
   content: "";
   position: absolute;
@@ -419,7 +423,7 @@ body.modal-open { overflow: hidden; }
 }
 .custom-select.is-open .select-menu { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); transition: opacity var(--dur-base) var(--ease), transform var(--dur-base) var(--ease-out), visibility 0s; }
 .select-option {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px;
   border-radius: 10px;
   background: transparent;
@@ -563,7 +567,7 @@ body.modal-open { overflow: hidden; }
   grid-template-columns: 32px 1fr auto;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
   border-radius: var(--radius-m);
 }

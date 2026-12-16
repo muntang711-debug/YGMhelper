@@ -104,8 +104,8 @@
   cursor: pointer;
   transition: opacity var(--dur-base) var(--ease);
 }
-.auth-submit::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press-overlay); opacity: 0; transition: opacity var(--dur-fast) var(--ease); pointer-events: none; }
-@media (hover: hover) and (pointer: fine) { .auth-submit:not(:disabled):active::after { opacity: .5; } }
+.auth-submit::after, .profile-save::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press-overlay); opacity: 0; transition: opacity var(--dur-fast) var(--ease); pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { :is(.auth-submit, .profile-save):not(:disabled):active::after { opacity: .5; } }
 .auth-submit:disabled:not([aria-busy]) { opacity: .3; cursor: default; }
 /* A busy button keeps its size and colour: the label goes clear and three dots pulse in its place. */
 button[aria-busy="true"] { position: relative; cursor: progress; -webkit-text-fill-color: transparent; }
@@ -150,7 +150,7 @@ button[aria-busy="true"]::before {
 .account-logout {
   position: relative;
   flex: 0 0 auto;
-  min-height: 40px;
+  min-height: 48px;
   padding: 0 16px;
   border-radius: var(--radius-m);
   background: var(--surface-muted);
@@ -159,7 +159,7 @@ button[aria-busy="true"]::before {
   cursor: pointer;
   transition: background-color var(--dur-base) var(--ease);
 }
-.account-grid { display: grid; gap: 16px; }
+.account-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .account-grid > section { margin: 0; padding: 24px; border-radius: var(--radius-3xl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-subtle); }
 .account-grid h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
 .account-grid > section > p { margin: 0 0 16px; }
@@ -411,7 +411,7 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .profile-field .select-value { white-space: nowrap; }
 @media (max-width: 360px) { .profile-fields { grid-template-columns: 1.15fr 1fr 1fr; } .profile-field .select-trigger { gap: 2px; padding: 0 8px 0 12px; } }
 .profile-field .select-menu { left: 0; right: auto; }
-.profile-save { width: 100%; min-height: 48px; margin-top: 12px; border-radius: var(--radius-m); background: var(--accent); color: var(--accent-contrast, #fff); font: 600 15px/1.25 var(--font); cursor: pointer; }
+.profile-save { position: relative; overflow: hidden; width: 100%; min-height: 48px; margin-top: 12px; border-radius: var(--radius-m); background: var(--accent); color: var(--accent-contrast, #fff); font: 600 15px/1.25 var(--font); cursor: pointer; transition: opacity var(--dur-base) var(--ease); }
 .profile-save:disabled:not([aria-busy]) { opacity: .4; cursor: not-allowed; }
 .profile-status { margin: 10px 0 0; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
 .profile-status:empty { display: none; }
@@ -460,7 +460,7 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 .social-links li.is-leaving { height: 0 !important; opacity: 0; }
 .social-links .social-icon { flex: 0 0 32px; width: 32px; height: 32px; }
 .social-name { flex: 1; font-weight: 500; }
-.social-unlink { flex: 0 0 auto; min-height: 48px; margin-right: -12px; padding: 0 12px; border: 0; border-radius: var(--radius-m); background: none; color: var(--text-soft); font: 500 14px/1.25 var(--font); cursor: pointer; }
+.social-unlink { flex: 0 0 auto; min-height: 48px; padding: 0 12px; border: 0; border-radius: var(--radius-m); background: none; color: var(--text-soft); font: 500 14px/1.25 var(--font); cursor: pointer; transition: color var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease); }
 @media (hover: hover) and (pointer: fine) { .social-unlink:hover { color: var(--text); background: var(--surface-muted); } }
 .account-grid > .social-section > .social-add { margin: 20px 0 16px; color: var(--text-sub); font-size: 14px; font-weight: 600; }
 .social-links:empty + .social-add { margin-top: 0; }

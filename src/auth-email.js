@@ -49,7 +49,7 @@ function shell(title,preview,inner) {
 <h1 style="margin:0 0 12px;color:${C.text};font-size:22px;line-height:1.4;font-weight:600;">${title}</h1>
 ${inner}
 </td></tr>
-<tr><td style="padding:16px 8px 0;color:${C.soft};font-size:12px;line-height:1.6;">이 메일은 발신 전용이에요. 문의는 <a href="mailto:support@ygmhelper.xyz" style="color:${C.soft};">support@ygmhelper.xyz</a>로 보내 주세요.<br>YGMhelper · 용곡중학교 급식과 시간표</td></tr>
+<tr><td style="padding:16px 8px 0;color:${C.soft};font-size:12px;line-height:1.6;">이 메일은 발신 전용이에요. 문의는 <a href="mailto:support@ygmhelper.xyz" style="color:${C.soft};">support@ygmhelper.xyz</a>로 보내 주세요.<br>YGMhelper (용곡중학교 급식과 시간표)</td></tr>
 </table>
 </td></tr></table></body></html>`;
 }
@@ -73,7 +73,7 @@ export function renderMarketingEmail(agreed,at) {
 export function renderCampaignEmail(campaign,{agreedAt,unsubscribeUrl}) {
  if(!campaign.subject.startsWith('(광고)'))throw Error('Promotional subject must start with (광고)');
  const url=escapeHtml(unsubscribeUrl),link=escapeHtml(campaign.link),agreed=kstDate(agreedAt);
- const notice=[`${agreed}에 광고성 정보 수신에 동의해 주셔서 보내 드리는 메일이에요.`,'전송자: YGMhelper (운영자 이상혁) · 연락처 support@ygmhelper.xyz'];
+ const notice=[`${agreed}에 광고성 정보 수신에 동의해 주셔서 보내 드리는 메일이에요.`,'전송자: YGMhelper (운영자 이상혁), 연락처 support@ygmhelper.xyz'];
  const refuse='더 받고 싶지 않다면 아래 링크를 눌러 주세요. 로그인하지 않아도 바로 수신 거부돼요.';
  const text=`YGMhelper\n\n${campaign.title}\n\n${campaign.paragraphs.join('\n\n')}\n\n${campaign.steps.map((s,i)=>`${i+1}. ${s}`).join('\n')}\n\n${campaign.button}: ${campaign.link}\n\n${notice.join('\n')}\n${refuse}\n수신 거부(Unsubscribe): ${unsubscribeUrl}`;
  const p=t=>`<p style="margin:0 0 12px;color:${C.sub};font-size:15px;line-height:1.6;">${escapeHtml(t)}</p>`;
@@ -115,7 +115,7 @@ export function renderAuthEmail(kind,value,minutes,options={}) {
 ${action}${fallback}
 <p style="margin:28px 0 0;padding-top:20px;border-top:1px solid ${C.line};color:${C.soft};font-size:13px;line-height:1.6;">${copy.detail}</p>${marketing?`<p style="margin:12px 0 0;color:${C.soft};font-size:13px;line-height:1.6;">${marketing}</p>`:''}
 </td></tr>
-<tr><td style="padding:16px 8px 0;color:${C.soft};font-size:12px;line-height:1.6;">이 메일은 발신 전용이에요. 문의는 <a href="mailto:support@ygmhelper.xyz" style="color:${C.soft};">support@ygmhelper.xyz</a>로 보내 주세요.<br>YGMhelper · 용곡중학교 급식과 시간표</td></tr>
+<tr><td style="padding:16px 8px 0;color:${C.soft};font-size:12px;line-height:1.6;">이 메일은 발신 전용이에요. 문의는 <a href="mailto:support@ygmhelper.xyz" style="color:${C.soft};">support@ygmhelper.xyz</a>로 보내 주세요.<br>YGMhelper (용곡중학교 급식과 시간표)</td></tr>
 </table>
 </td></tr></table></body></html>`;
  return {html,text};

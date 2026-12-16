@@ -151,6 +151,8 @@ body.modal-open { overflow: hidden; }
   background: var(--accent-soft);
   color: var(--accent-text);
   text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
   font: 500 12px/1.4 var(--font);
 }
 .topbar {

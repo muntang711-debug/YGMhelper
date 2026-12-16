@@ -70,7 +70,7 @@
     "PASSWORD_AUTH_AVAILABLE": "true",
     "AUTH_ORIGIN": "https://ygmhelper.xyz",
     "OAUTH_STEAM": "on",
-    "OAUTH_OFF": "github,gitlab,discord,steam"
+    "OAUTH_OFF": "steam"
   },
   "triggers": {
     "crons": [

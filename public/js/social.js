@@ -3,6 +3,8 @@
 // and CSRF token through the "ygm:auth" event.
 const NAMES = {kakao:'카카오',naver:'네이버',google:'구글',microsoft:'마이크로소프트',github:'깃허브',discord:'디스코드',steam:'스팀',epicgames:'에픽게임즈',roblox:'로블록스',battlenet:'배틀넷',facebook:'페이스북',pinterest:'핀터레스트',line:'라인',twitch:'트위치',kick:'킥',reddit:'레딧',gitlab:'깃랩',notion:'노션',dropbox:'드롭박스',zoom:'줌'};
 const ORDER = Object.keys(NAMES);
+// 받침이 있으면 '으로', 없거나 ㄹ 받침이면 '로'.
+const ro = word => {const t = (word.charCodeAt(word.length - 1) - 0xAC00) % 28; return word + (t > 0 && t !== 8 ? '으로' : '로');};
 const FIRST = 4;
 const status = document.querySelector('#form-status');
 const say = (text,tone='error') => {if(status){status.textContent=text;status.className=tone?'is-'+tone:'';}};
@@ -127,8 +129,8 @@ document.addEventListener('ygm:auth', async ({detail: {config, csrf, page}}) => 
   if (code === 'linked') say(`${returned} 계정을 연결했어요.`, 'success');
   else if (MESSAGES[code] && returned !== undefined) say(MESSAGES[code]);
   if (code && code !== 'linked' && page === 'withdraw') document.querySelector('#withdraw-toggle[aria-expanded="false"]')?.click();
-  if (page === 'login') signInButtons(config, name => `${name}로 로그인`);
-  if (page === 'signup') signInButtons(config, name => `${name}로 가입`);
+  if (page === 'login') signInButtons(config, name => `${ro(name)} 로그인`);
+  if (page === 'signup') signInButtons(config, name => `${ro(name)} 가입`);
   if (page === 'account' || page === 'withdraw') {
     try {
       const links = await api('oauth/links');

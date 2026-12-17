@@ -110,14 +110,16 @@ function applyTheme(theme) {
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("is-theme-switching")));
 }
 
-function switchTheme(button) {
+function switchTheme(event) {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   themeStorage.setItem(THEME_KEY, next);
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return applyTheme(next);
-  const box = button.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  // The circle starts where the pointer landed (the button centre for the keyboard). Phone browsers paint
+  // under the address bar, so the radius is taken from the taller of the viewport and the screen.
+  const box = event.currentTarget.getBoundingClientRect();
+  const x = event.detail > 0 ? event.clientX : box.left + box.width / 2;
+  const y = event.detail > 0 ? event.clientY : box.top + box.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, Math.max(innerHeight, screen.height) - y));
   const transition = document.startViewTransition(() => applyTheme(next));
   transition.ready.then(() => document.documentElement.animate(
     {clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]},
@@ -129,7 +131,7 @@ export function setupTheme() {
   const darkMedia = matchMedia("(prefers-color-scheme: dark)");
   const saved = themeStorage.getItem(THEME_KEY);
   applyTheme(saved === "light" || saved === "dark" ? saved : darkMedia.matches ? "dark" : "light");
-  document.querySelector("#theme-toggle")?.addEventListener("click", event => switchTheme(event.currentTarget));
+  document.querySelector("#theme-toggle")?.addEventListener("click", switchTheme);
   darkMedia.addEventListener?.("change", () => {
     if (!themeStorage.getItem(THEME_KEY)) applyTheme(darkMedia.matches ? "dark" : "light");
   });

@@ -443,22 +443,11 @@ fieldset.auth-consents { min-width: 0; margin: 32px 0 28px; padding: 0 0 8px; bo
 /* After the hover rule so a new button under the pointer still fades in. */
 .social-button.is-new { opacity: 0; transform: scale(.86); transition: none; }
 
-/* The service account on the sign-up form, where the email field would be. */
+/* The service account on the sign-up form, above the consents. */
 .social-account { display: grid; gap: 8px; margin: 20px 0 0; }
 .social-account > span { color: var(--text-sub); font-size: 13px; line-height: 1.25; font-weight: 600; }
 .social-account > div { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: var(--radius-m); background: var(--surface-muted); color: var(--grey-200); }
 .social-account .social-icon { flex: 0 0 32px; width: 32px; height: 32px; }
-.social-account strong, .social-name { display: flex; flex-direction: column; min-width: 0; color: var(--text); font: 600 16px/1.4 var(--font); }
-.social-account small, .social-name small { overflow: hidden; color: var(--text-soft); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.social-account strong { display: flex; flex-direction: column; min-width: 0; color: var(--text); font: 600 16px/1.4 var(--font); }
+.social-account small { overflow: hidden; color: var(--text-soft); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Account page: linked services, then buttons to link the others. */
-.social-links { margin: 0; padding: 0; list-style: none; }
-.social-links li { display: flex; align-items: center; gap: 12px; min-height: 56px; overflow: hidden; color: var(--line); transition: height var(--dur-slow) var(--ease-out), opacity var(--dur-base) var(--ease); }
-.social-links li.is-leaving { height: 0 !important; opacity: 0; }
-.social-links .social-icon { flex: 0 0 32px; width: 32px; height: 32px; }
-.social-name { flex: 1; font-weight: 500; }
-.social-unlink { flex: 0 0 auto; min-height: 48px; padding: 0 12px; border: 0; border-radius: var(--radius-m); background: none; color: var(--text-soft); font: 600 15px/1.25 var(--font); cursor: pointer; transition: color var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease); }
-@media (hover: hover) and (pointer: fine) { .social-unlink:hover { color: var(--text); background: var(--surface-muted); } }
-.account-grid > .social-section > .social-add { margin: 20px 0 16px; color: var(--text-sub); font-size: 14px; font-weight: 600; }
-.social-links:empty + .social-add { margin-top: 0; }
-.social-section .social-row { justify-content: flex-start; max-width: none; margin: 0; }

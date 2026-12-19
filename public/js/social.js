@@ -1,4 +1,4 @@
-// Sign-in with other services: the round buttons on the sign-in and sign-up pages, the linked accounts on the
+// Sign-in with other services: the round buttons on the sign-in and sign-up pages, the service name on the
 // account page and the results the server sends back in the address hash. auth.js shares the page's config
 // and CSRF token through the "ygm:auth" event.
 const NAMES = {kakao:'카카오',naver:'네이버',google:'구글',microsoft:'마이크로소프트',github:'깃허브',discord:'디스코드',steam:'스팀',epicgames:'에픽게임즈',roblox:'로블록스',battlenet:'배틀넷',facebook:'페이스북',pinterest:'핀터레스트',line:'라인',twitch:'트위치',kick:'킥',reddit:'레딧',gitlab:'깃랩',notion:'노션',dropbox:'드롭박스',zoom:'줌'};
@@ -20,9 +20,7 @@ const MESSAGES = {
   busy: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
   closed: '회원가입을 준비하고 있어요.',
   blocked: '현재 네트워크에서는 회원가입을 할 수 없어요.',
-  'email-taken': '이 이메일로 가입한 계정이 있어요. 그 계정으로 로그인한 뒤 계정 관리에서 연결해 주세요.',
-  'linked-elsewhere': `이 ${returned} 계정은 다른 회원에게 연결돼 있어요.`,
-  already: `이미 다른 ${returned} 계정이 연결돼 있어요.`,
+  'email-taken': '이 이메일로 가입한 계정이 있어요. 아이디로 로그인해 주세요.',
   mismatch: `이 계정에 연결된 ${returned} 계정으로 확인해 주세요.`
 };
 
@@ -85,58 +83,21 @@ function signInButtons(config, label) {
   box.hidden = false;
 }
 
-// Account page: linked services with a "연결 해제" button, and buttons to link the rest.
-function accountSection(config, csrf, links) {
-  const section = document.querySelector('#social-account');
-  const names = sorted(config.social || []);
-  if (!section || (!names.length && !links.links.length)) return;
-  const list = section.querySelector('.social-links');
-  const linked = new Set(links.links.map(l => l.provider));
-  let password = links.password;
-  const render = () => {
-    const free = names.filter(name => !linked.has(name));
-    section.querySelector('.social-row')?.remove();
-    section.querySelector('.social-empty').hidden = linked.size > 0;
-    section.querySelector('.social-add').hidden = !free.length;
-    if (free.length) section.querySelector('.social-add').after(buttonRow(free, 'link', csrf, name => `${name} 계정 연결`));
-    list.querySelectorAll('.social-unlink').forEach(button => { button.hidden = !password && linked.size < 2; });
-  };
-  const row = link => {
-    const li = document.createElement('li');
-    li.innerHTML = `${icon(link.provider)}<span class="social-name"></span><button class="social-unlink" type="button">연결 해제</button>`;
-    li.querySelector('.social-name').textContent = NAMES[link.provider] || link.provider;
-    if (link.email) { const small = document.createElement('small'); small.textContent = link.email; li.querySelector('.social-name').append(small); }
-    li.querySelector('.social-unlink').addEventListener('click', async event => {
-      const button = event.currentTarget;
-      if (button.getAttribute('aria-busy')) return;
-      button.setAttribute('aria-busy', 'true');
-      try {
-        await api(`oauth/${link.provider}/unlink`, csrf, {});
-        linked.delete(link.provider);
-        li.addEventListener('transitionend', () => { li.remove(); render(); }, {once: true});
-        li.style.height = li.offsetHeight + 'px';
-        requestAnimationFrame(() => li.classList.add('is-leaving'));
-      } catch (e) { button.removeAttribute('aria-busy'); say(e.message); }
-    });
-    return li;
-  };
-  list.append(...links.links.map(row));
-  render();
-  section.hidden = false;
-}
-
 document.addEventListener('ygm:auth', async ({detail: {config, csrf, page}}) => {
-  if (code === 'linked') say(`${returned} 계정을 연결했어요.`, 'success');
-  else if (MESSAGES[code] && returned !== undefined) say(MESSAGES[code]);
-  if (code && code !== 'linked' && page === 'withdraw') document.querySelector('#withdraw-toggle[aria-expanded="false"]')?.click();
+  if (MESSAGES[code] && returned !== undefined) say(MESSAGES[code]);
+  if (code && page === 'withdraw') document.querySelector('#withdraw-toggle[aria-expanded="false"]')?.click();
   if (page === 'login') signInButtons(config, name => `${ro(name)} 로그인`);
   if (page === 'signup') signInButtons(config, name => `${ro(name)} 가입`);
   if (page === 'account' || page === 'withdraw') {
     try {
       const links = await api('oauth/links');
-      // Accounts that joined without an email from the service have nowhere to receive news.
-      if (page === 'account') { accountSection(config, csrf, links); if (!links.email) document.querySelector('.marketing-account')?.remove(); }
-      // Without a password, deleting the account is confirmed by signing in to a linked service again.
+      // An account made with a service shows the service's name; its username was never chosen by anyone.
+      if (page === 'account') {
+        if (!links.password && links.links.length) document.querySelector('#account-user').textContent = `${NAMES[links.links[0].provider] || links.links[0].provider} 회원님`;
+        // Accounts that joined without an email from the service have nowhere to receive news.
+        if (!links.email) document.querySelector('.marketing-account')?.remove();
+      }
+      // Without a password, deleting the account is confirmed by signing in to that service again.
       else if (!links.password && links.links.length) document.dispatchEvent(new CustomEvent('ygm:social-delete', {detail: links.links[0].provider}));
     } catch (e) { say(e.message); }
   }
@@ -145,10 +106,10 @@ document.addEventListener('ygm:auth', async ({detail: {config, csrf, page}}) => 
 document.addEventListener('ygm:social-signup', ({detail: pending}) => {
   const field = document.createElement('div');
   field.className = 'social-account';
-  field.innerHTML = `<span>연결할 계정</span><div>${icon(pending.provider)}<strong></strong></div>`;
+  field.innerHTML = `<span>가입할 계정</span><div>${icon(pending.provider)}<strong></strong></div>`;
   field.querySelector('strong').textContent = NAMES[pending.provider] || pending.provider;
   if (pending.email) { const small = document.createElement('small'); small.textContent = pending.email; field.querySelector('strong').append(small); }
-  document.querySelector('#username').closest('.auth-field').before(field);
+  document.querySelector('.auth-consents').before(field);
   // Without an email from the service there is nowhere to send news, so that choice goes away.
   if (!pending.email) { const marketing = document.querySelector('input[name="marketing"]'); marketing.closest('.check-label').remove(); document.querySelector('#marketing-notice').remove(); }
 });

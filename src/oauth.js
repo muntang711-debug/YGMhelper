@@ -2,8 +2,8 @@
 // its icon in public/img/social.svg and its name in public/js/social.js.
 //
 // Safety rules:
-// - A service account is only ever tied to a member by an explicit choice: signing up with it, or linking it
-//   from the account page while signed in. The same email address never links accounts by itself.
+// - One account, one way in: a member signs up with a password or with one service, never both, and accounts
+//   are never linked afterwards. The same email address never joins accounts by itself.
 // - The round trip carries a single-use state bound to this browser's cookie (and PKCE where offered).
 // - An email address is kept only when the service says it has verified it.
 // - Members who joined through a service and set no password delete their account by signing in to it again.
@@ -84,7 +84,7 @@ const redirect = (location,cookies=[]) => {
 };
 // Results go back to the page in the hash, which never reaches the server or other sites.
 const back = (page,code,provider,cookies=[flowCookie('')]) => redirect(`${page}#social=${code}${provider?'&p='+provider:''}`,cookies);
-const pageFor = mode => mode==='link'?'/account.html':mode==='delete'?'/withdraw.html':'/login.html';
+const pageFor = mode => mode==='delete'?'/withdraw.html':'/login.html';
 
 async function saveFlow(env,kind,provider,data,ttl) {
  const token=random();
@@ -111,7 +111,7 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
  const ip=request.headers.get('CF-Connecting-IP')||'local';
  const maintenance=env.PASSWORD_AUTH_AVAILABLE==='false';
 
- // Which services the signed-in member has linked, and whether a password is set.
+ // The service the signed-in member joined with, and whether a password is set.
  if(name==='links'&&!step&&request.method==='GET'){
   const session=await memberSession(request,env);
   if(!session)return fail('다시 로그인해 주세요.',401);
@@ -119,7 +119,7 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
   return reply({ok:true,password:member?.password===1,email:member?.email===1,links:(links.results||[]).map(l=>({provider:l.provider,email:l.email?maskEmail(l.email):null}))});
  }
 
- // Sign-up after a first sign-in with a service: the form asks for a username and the consents.
+ // Sign-up after a first sign-in with a service: the form asks only for the consents.
  if(name==='signup'&&!step){
   if(request.method==='GET'){
    const flow=await takeFlow(env,request,'signup',false);
@@ -130,14 +130,13 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
   if(env.REGISTRATION_OPEN!=='true')return fail('회원가입을 준비 중이에요.',503);
   if(!await limit(env,'signup:'+ip,5))return fail('요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
   if(await studentIpBlocked(request,env))return reply({ok:false,error:'현재 네트워크에서는 회원가입을 할 수 없어요. 문의: support@ygmhelper.xyz',code:'STUDENT_VERIFICATION_LOCKED'},403);
-  const username=typeof body.username==='string'?body.username.trim().toLowerCase():'';
-  if(!/^[a-z0-9_]{4,24}$/.test(username))return fail('아이디는 영문, 숫자, 밑줄 4~24자로 입력해 주세요.',400,'username');
   if(body.age14!==true||body.terms!==true||body.privacy!==true||body.betaReset!==true||body.consentVersion!==consentVersion)return fail('필수 동의 항목을 확인해 주세요.');
   if(body.marketing!==undefined&&typeof body.marketing!=='boolean')return fail('요청을 확인해 주세요.');
   const flow=await takeFlow(env,request,'signup',false);
   if(!flow)return reply({ok:false,error:'가입 시간이 지났어요. 처음부터 다시 시도해 주세요.',code:'SOCIAL_EXPIRED'},410);
-  if(await env.DB.prepare('SELECT id FROM members WHERE username=?').bind(username).first())return fail('이미 사용 중인 아이디예요.',409,'username');
-  if(flow.email&&await env.DB.prepare('SELECT id FROM members WHERE email=?').bind(flow.email).first())return reply({ok:false,error:'이 이메일로 가입한 계정이 있어요. 그 계정으로 로그인한 뒤 계정 관리에서 연결해 주세요.',code:'EMAIL_TAKEN'},409);
+  if(flow.email&&await env.DB.prepare('SELECT id FROM members WHERE email=?').bind(flow.email).first())return reply({ok:false,error:'이 이메일로 가입한 계정이 있어요. 아이디로 로그인해 주세요.',code:'EMAIL_TAKEN'},409);
+  // Nobody types this username: it only fills the column, and without a password it cannot sign in.
+  const username=`${flow.provider}_${random().slice(0,8)}`.toLowerCase();
   const id=crypto.randomUUID(),now=Date.now(),marketingAt=flow.email&&body.marketing===true?now:null;
   try{
    await env.DB.batch([
@@ -145,7 +144,7 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
     env.DB.prepare('INSERT INTO member_identities (provider,subject,member_id,email,created_at) VALUES (?,?,?,?,?)').bind(flow.provider,flow.subject,id,flow.email||null,now),
     env.DB.prepare('DELETE FROM oauth_flows WHERE token_hash=?').bind(digest(readCookie(request,FLOW_COOKIE)))
    ]);
-  }catch{return fail('이미 사용 중인 아이디이거나 이미 가입한 계정이에요.',409,'username');}
+  }catch{return fail('이미 가입한 계정이에요. 로그인해 주세요.',409);}
   if(marketingAt)await defer(ctx,marketingMail(env,flow.email,true,marketingAt));
   const response=await createSession(request,env,{id,username},flow.remember===true,{next:flow.next||null});
   response.headers.append('Set-Cookie',flowCookie(''));
@@ -153,15 +152,14 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
  }
 
  const provider=PROVIDERS[name];
- // Unlinking still works for a service that was turned off, so members are never stuck with it.
- if(!provider||(step!=='unlink'&&!enabled(env,name)))return fail('지원하지 않는 로그인 방법이에요.',404);
+ if(!provider||!enabled(env,name))return fail('지원하지 않는 로그인 방법이에요.',404);
 
  // Start: the page asks for the service's sign-in address and goes there.
  if(step==='start'){
   const {body,error}=await postBody(request,url);if(error)return error;
   if(maintenance)return fail('회원 기능을 점검 중이에요. 잠시 후 다시 이용해 주세요.',503);
   if(!await limit(env,'oauth:'+ip,30))return fail('요청이 많아요. 잠시 후 다시 시도해 주세요.',429);
-  const mode=['login','link','delete'].includes(body.mode)?body.mode:'login';
+  const mode=body.mode==='delete'?'delete':'login';
   const data={mode,remember:body.remember===true,next:body.next==='student-verification'?'student-verification':null};
   if(mode!=='login'){
    const session=await memberSession(request,env);
@@ -184,17 +182,6 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
   data.state=digest(state);
   const token=await saveFlow(env,'start',name,data,START_TTL);
   return reply({ok:true,url:target.href},200,{'Set-Cookie':flowCookie(token)});
- }
-
- // Unlink a service. A member must keep at least one way to sign in.
- if(step==='unlink'){
-  const {error}=await postBody(request,url);if(error)return error;
-  const session=await memberSession(request,env);
-  if(!session)return fail('다시 로그인해 주세요.',401);
-  if(!sessionCsrfValid(request,session))return fail('페이지를 새로고침한 후 다시 시도해 주세요.',403);
-  const row=await env.DB.prepare("DELETE FROM member_identities WHERE member_id=?1 AND provider=?2 AND ((SELECT password_hash FROM members WHERE id=?1)<>'' OR (SELECT count(*) FROM member_identities WHERE member_id=?1)>1) RETURNING provider").bind(session.id,name).first();
-  if(!row)return fail('다른 로그인 방법이 없어서 연결을 끊을 수 없어요.',409);
-  return reply({ok:true});
  }
 
  if(step!=='callback'||request.method!=='GET')return fail('경로를 찾을 수 없어요.',404);
@@ -233,17 +220,12 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
  }catch(e){console.log(`oauth ${name} failed: ${String(e?.message||e).slice(0,200)}`);return back(page,'failed',name);}
 
  const identity=await env.DB.prepare('SELECT member_id FROM member_identities WHERE provider=? AND subject=?').bind(name,profile.subject).first();
- if(flow.mode==='link'||flow.mode==='delete'){
+ if(flow.mode==='delete'){
   const live=await env.DB.prepare('SELECT member_id FROM member_sessions WHERE token_hash=? AND member_id=? AND expires_at>?').bind(flow.session,flow.member,Date.now()).first();
   if(!live)return back('/login.html','expired',name);
-  if(flow.mode==='delete'){
-   if(identity?.member_id!==flow.member)return back(page,'mismatch',name);
-   await deleteMember(env,ratingDB,flow.member);
-   return redirect('/',[flowCookie(''),cookie('')]);
-  }
-  if(identity)return back(page,identity.member_id===flow.member?'linked':'linked-elsewhere',name);
-  const inserted=await env.DB.prepare('INSERT OR IGNORE INTO member_identities (provider,subject,member_id,email,created_at) VALUES (?,?,?,?,?)').bind(name,profile.subject,flow.member,profile.email,Date.now()).run();
-  return back(page,inserted.meta.changes?'linked':'already',name);
+  if(identity?.member_id!==flow.member)return back(page,'mismatch',name);
+  await deleteMember(env,ratingDB,flow.member);
+  return redirect('/',[flowCookie(''),cookie('')]);
  }
 
  if(identity){
@@ -253,7 +235,7 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
   const session=await createSession(request,env,member,flow.remember);
   return redirect(flow.next==='student-verification'?'/student-verification.html':'/',[flowCookie(''),session.headers.get('Set-Cookie')]);
  }
- // A new member: the same email never links on its own, so a taken address is sent to sign in first.
+ // A new member: an address already used by a password account is sent to sign in with that account.
  if(env.REGISTRATION_OPEN!=='true')return back(page,'closed',name);
  if(await studentIpBlocked(request,env))return back(page,'blocked',name);
  if(profile.email&&await env.DB.prepare('SELECT id FROM members WHERE email=?').bind(profile.email).first())return back(page,'email-taken',name);

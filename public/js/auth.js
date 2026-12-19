@@ -95,11 +95,11 @@ async function main(){
  if(config.passwordAuthAvailable===false){message('회원 기능을 점검하고 있어요. 잠시 후 다시 이용해 주세요.');return;}
  if(action==='signup'&&!config.registrationOpen){message('회원가입을 준비하고 있어요.');return;}
  const page=action==='login'||action==='signup'?action:action==='delete'?'withdraw':accountPage?'account':'';
- // A first sign-in with another service lands here to pick a username; the service stands in for the email.
+ // A first sign-in with another service lands here for the consents only; the service stands in for email and username.
  if(action==='signup'&&location.hash==='#social'){
   const {pending}=await api('oauth/signup');history.replaceState(null,'',location.pathname);
   if(!pending){finished=true;message('시간이 지나 처음부터 다시 해야 해요. 로그인 화면에서 다시 시도해 주세요.','error');return;}
-  socialSignup=true;usesBot=false;form.elements.namedItem('email').closest('.auth-field').remove();document.querySelector('#robot-check').remove();
+  socialSignup=true;usesBot=false;form.elements.namedItem('email').closest('.auth-field').remove();form.elements.namedItem('username').closest('.auth-field').nextElementSibling.remove();form.elements.namedItem('username').closest('.auth-field').remove();document.querySelector('#robot-check').remove();
   document.dispatchEvent(new CustomEvent('ygm:social-signup',{detail:pending}));
  }
  if(['verify','reset'].includes(action)&&!/^[a-f0-9]{64}$/.test(linkToken)){finished=true;message('올바른 링크가 없어요. 메일에 있는 링크로 접속해 주세요.','error');return;}

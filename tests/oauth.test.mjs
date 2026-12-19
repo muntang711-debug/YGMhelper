@@ -89,23 +89,23 @@ test('a first sign-in leads to sign-up; the member is created with the verified 
  assert.equal(r.headers.get('Location'),'/signup.html#social');
  const flow={Cookie:cookieOf(r,'__Host-ygm_oauth')};
  assert.deepEqual((await (await authHandler(get('oauth/signup',flow),c.env)).json()).pending,{provider:'google',email:'ne*@example.com'});
- assert.equal((await authHandler(post('oauth/signup',{...consents,username:'x'},flow),c.env)).status,400);
- assert.equal((await authHandler(post('oauth/signup',{...consents,consentVersion:'old',username:'new_member'},flow),c.env)).status,400);
- const done=await authHandler(post('oauth/signup',{...consents,username:'new_member',marketing:false},flow),c.env);
+ assert.equal((await authHandler(post('oauth/signup',{...consents,consentVersion:'old'},flow),c.env)).status,400);
+ const done=await authHandler(post('oauth/signup',{...consents,marketing:false},flow),c.env);
  assert.equal(done.status,200);
  assert.match(cookieOf(done,'__Host-ygm_session'),/^__Host-ygm_session=[a-f0-9]{64}$/);
  assert.match(done.headers.getSetCookie().find(x=>x.startsWith('__Host-ygm_session')),/Max-Age=2592000/,'"로그인 유지" is kept through the round trip');
  const member=c.db.prepare('SELECT * FROM members').get();
+ assert.match(member.username,/^google_[a-f0-9]{8}$/,'nobody picks a username');
  assert.equal(member.email,'new@example.com');assert.equal(member.email_verified,1);assert.equal(member.password_hash,'');
  assert.equal(c.db.prepare('SELECT count(*) n FROM member_identities WHERE member_id=?').get(member.id).n,1);
  assert.equal(c.db.prepare('SELECT count(*) n FROM oauth_flows').get().n,0);
- assert.equal((await authHandler(post('oauth/signup',{...consents,username:'second_one'},flow),c.env)).status,410,'a sign-up flow is used once');
+ assert.equal((await authHandler(post('oauth/signup',consents,flow),c.env)).status,410,'a sign-up flow is used once');
  const again=await roundTrip(c);
  assert.equal(again.headers.get('Location'),'/');
  assert.ok(cookieOf(again,'__Host-ygm_session'));
  assert.equal(c.db.prepare('SELECT count(*) n FROM members').get().n,1);
  // Members without a password cannot sign in with the username form.
- assert.equal((await authHandler(post('login',{username:'new_member',password:'',turnstile:'x'}),c.env)).status,400);
+ assert.equal((await authHandler(post('login',{username:member.username,password:'',turnstile:'x'}),c.env)).status,400);
 });
 
 test('an unverified email is not kept, and the same email never links accounts by itself',async t=>{
@@ -121,27 +121,15 @@ test('an unverified email is not kept, and the same email never links accounts b
  assert.equal(c.db.prepare('SELECT count(*) n FROM member_identities').get().n,0);
 });
 
-test('a signed-in member links and unlinks a service, but keeps at least one way in',async t=>{
+test('one account, one way in: services cannot be linked to or unlinked from an account',async t=>{
  const c=setup(t);
  await passwordMember(c);
  const auth=await signIn(c,'m-1');
- assert.equal((await authHandler(post('oauth/google/start',{mode:'link'}),c.env)).status,401);
- assert.equal((await authHandler(post('oauth/google/start',{mode:'link'},{Cookie:auth.Cookie}),c.env)).status,403,'linking needs the CSRF token');
+ // An old "link" request is an ordinary sign-in, so the service account starts its own sign-up.
  const r=await roundTrip(c,{mode:'link'},auth);
- assert.equal(r.headers.get('Location'),'/account.html#social=linked&p=google');
- assert.equal(c.db.prepare('SELECT member_id FROM member_identities').get().member_id,'m-1');
- const links=await (await authHandler(get('oauth/links',{Cookie:auth.Cookie}),c.env)).json();
- assert.deepEqual(links,{ok:true,password:true,email:true,links:[{provider:'google',email:'ne*@example.com'}]});
- // Another member cannot take the same service account.
- await passwordMember(c,{id:'m-2',username:'student_2',email:'two@example.com'});
- const other=await roundTrip(c,{mode:'link'},await signIn(c,'m-2'));
- assert.equal(other.headers.get('Location'),'/account.html#social=linked-elsewhere&p=google');
- // With a password the link can go; without one the last link stays.
- assert.equal((await authHandler(post('oauth/google/unlink',{},auth),c.env)).status,200);
- c.db.prepare("UPDATE members SET password_hash='' WHERE id='m-1'").run();
- await roundTrip(c,{mode:'link'},auth);
- assert.equal((await authHandler(post('oauth/google/unlink',{},auth),c.env)).status,409);
- assert.equal(c.db.prepare('SELECT count(*) n FROM member_identities').get().n,1);
+ assert.equal(r.headers.get('Location'),'/signup.html#social');
+ assert.equal(c.db.prepare('SELECT count(*) n FROM member_identities').get().n,0);
+ assert.equal((await authHandler(post('oauth/google/unlink',{},auth),c.env)).status,404);
 });
 
 test('a member without a password deletes the account by signing in to the linked service again',async t=>{

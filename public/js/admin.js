@@ -1,5 +1,7 @@
 const $=selector=>document.querySelector(selector);
 let csrf=null,method='key',section='members',cursor='',nextCursor=null,busy=false,otpEnabled=false;
+// Members who joined with a service show it, since their username was made up by the server.
+const who=member=>member.provider?`${member.provider} 회원`:member.username;
 function status(message='',error=false,login=false){const el=$(login?'#admin-login-status':'#admin-status');el.textContent=message;el.classList.toggle('is-error',error);}
 async function api(path,body){
  const response=await fetch('/api/admin/'+path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -60,7 +62,7 @@ function profile(member){return [[member.student_grade,'학년'],[member.student
 // On phones a member is one line; tapping the name opens the rest of the row in place.
 function toggle(member,row){
  const el=node('button',undefined,'admin-row-toggle');el.type='button';el.setAttribute('aria-expanded','false');
- el.append(node('strong',member.username),node('span',(profile(member)||'학년·반·번호 미입력')+', 학생 '+(member.student_verified_at?'인증':'미인증'),'admin-sub'),node('span',member.email||'','admin-sub admin-toggle-email'));
+ el.append(node('strong',who(member)),node('span',(profile(member)||'학년·반·번호 미입력')+', 학생 '+(member.student_verified_at?'인증':'미인증'),'admin-sub'),node('span',member.email||'','admin-sub admin-toggle-email'));
  el.addEventListener('click',()=>{const open=!row.classList.contains('is-open');row.classList.toggle('is-open',open);el.setAttribute('aria-expanded',String(open));});
  return el;
 }
@@ -85,7 +87,7 @@ function renderCampaign(c){
 }
 function renderMembers(data){
  const body=table(['아이디 / 이메일','가입일','이메일 인증','학생 인증','학년·반·번호','마케팅 수신','인증 시도','관리']);
- for(const member of data.members){const row=node('tr'),identity=node('td'),about=node('div',undefined,'admin-identity'),grade=profile(member);about.append(node('strong',member.username),node('span',member.email||'','admin-sub'));identity.append(about,toggle(member,row));row.append(identity,node('td',time(member.created_at)),node('td',member.email_verified?'완료':'미인증'),node('td',member.student_verified_at?'완료':'미인증'),grade?node('td',grade):node('td','미입력','admin-empty'),marketing(member),node('td',`${member.student_quiz_attempts} / 5`));const actions=node('div',undefined,'admin-row-actions');
+ for(const member of data.members){const row=node('tr'),identity=node('td'),about=node('div',undefined,'admin-identity'),grade=profile(member);about.append(node('strong',who(member)),node('span',member.email||'','admin-sub'));identity.append(about,toggle(member,row));row.append(identity,node('td',time(member.created_at)),node('td',member.email_verified?'완료':'미인증'),node('td',member.student_verified_at?'완료':'미인증'),grade?node('td',grade):node('td','미입력','admin-empty'),marketing(member),node('td',`${member.student_quiz_attempts} / 5`));const actions=node('div',undefined,'admin-row-actions');
   for(const [label,action] of [['시도 초기화','reset-attempts'],[member.student_verified_at?'학생 인증 해제':'학생 인증 처리',member.student_verified_at?'revoke-student':'verify-student'],['세션 종료','revoke-sessions']])actions.append(button(label,()=>api('member',{id:member.id,action})));
   const cell=node('td');cell.append(actions);row.append(cell);body.append(row);
  }

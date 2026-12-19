@@ -153,7 +153,8 @@ export async function oauthHandler(request,env,ctx,ratingDB) {
  }
 
  const provider=PROVIDERS[name];
- if(!provider||!enabled(env,name))return fail('지원하지 않는 로그인 방법이에요.',404);
+ // Unlinking still works for a service that was turned off, so members are never stuck with it.
+ if(!provider||(step!=='unlink'&&!enabled(env,name)))return fail('지원하지 않는 로그인 방법이에요.',404);
 
  // Start: the page asks for the service's sign-in address and goes there.
  if(step==='start'){
